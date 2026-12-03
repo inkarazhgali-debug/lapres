@@ -1,0 +1,220 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Scaffold project and configure design system": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530104286
+      },
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530112207
+      }
+    ],
+    "2.1 Install Supabase packages and create client helpers": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105195
+      }
+    ],
+    "2.2 Write SQL migration": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105308
+      }
+    ],
+    "2.3 Create middleware for session refresh and route protection": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105560
+      }
+    ],
+    "3.1 Create OAuth callback route": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105631
+      }
+    ],
+    "3.2 Build auth UI components": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105709
+      }
+    ],
+    "3.3 Compose the `/auth` page": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105815
+      }
+    ],
+    "4.1 Define TypeScript types and Zod schemas": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105905
+      }
+    ],
+    "4.3 Create the Zustand questionnaire store": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530105977
+      }
+    ],
+    "5.1 Create shared questionnaire UI primitives": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106048
+      }
+    ],
+    "5.2 Build Step 1 form": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106116
+      }
+    ],
+    "5.3 Build Step 2 form": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106266
+      }
+    ],
+    "5.4 Checkpoint — steps 1 and 2": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106380
+      }
+    ],
+    "6.1 Create Step 3 UI components and form": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106440
+      }
+    ],
+    "6.2 Build Step 4 form": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106501
+      }
+    ],
+    "6.3 Compose the `/questionnaire` page and wire all four steps": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106591
+      }
+    ],
+    "6.4 Create `saveAnswers` Server Action": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106686
+      }
+    ],
+    "7.1 Install AI SDK and create prompt builder": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106752
+      }
+    ],
+    "7.3 Create the Route Handler": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106819
+      }
+    ],
+    "8.1 Create recommendation display components": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106887
+      }
+    ],
+    "8.2 Compose the `/results` page": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530106954
+      }
+    ],
+    "9.1 Build dashboard Server Component": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107075
+      }
+    ],
+    "9.2 Build the Session Detail page": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107137
+      }
+    ],
+    "9.3 Add JSON export utility": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107218
+      }
+    ],
+    "10. Checkpoint — full questionnaire-to-history flow": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107294
+      }
+    ],
+    "11.1 Create final fleur-de-lis SVG tile": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107371
+      }
+    ],
+    "11.2 Mobile responsiveness audit and micro-interactions": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107490
+      }
+    ],
+    "12.1 Initialize Git and push to GitHub": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530107553
+      }
+    ],
+    "12.2 Deploy to Vercel and configure environment": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530108482
+      }
+    ],
+    "12.3 Write README.md": [
+      {
+        "executionId": "3fdef9e4-725d-4c52-a54e-4e915a4dbcee",
+        "chatSessionId": "sess_fa508e3e-f18e-4593-8d3b-603719db97ee",
+        "timestamp": 1795530108706
+      }
+    ]
+  }
+}
