@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 
-import { buildPrompt } from "@/lib/prompt";
+import { buildFieldGuidance, buildPrompt } from "@/lib/prompt";
 import {
   BUDGET_TIERS,
   PROFICIENCIES,
@@ -68,6 +68,60 @@ describe("buildPrompt", () => {
     expect(prompt).toContain('"recommendations"');
     expect(prompt).toContain("Computer Science");
     expect(prompt).toContain("French (Native), English (Fluent)");
+  });
+
+  describe("field guidance", () => {
+    it("steers a specific discipline to matching programmes and away from neighbours", () => {
+      const g = buildFieldGuidance("Synthetic Biology");
+      expect(g).toContain('Field guidance for "Synthetic Biology" (Life Sciences & Bioengineering)');
+      expect(g).toContain("genetic circuits");
+      expect(g).toContain("Synthetic Biology, Synthetic and Systems Biology");
+      expect(g).toContain("distinct from Genetic Engineering, Biotechnology");
+      expect(g).toContain("concrete opportunity");
+    });
+
+    it("keeps related fields apart (Bioinformatics vs Computational Biology)", () => {
+      expect(buildFieldGuidance("Bioinformatics")).toContain("distinct from Computational Biology");
+      expect(buildFieldGuidance("Computational Biology")).toContain("distinct from Bioinformatics");
+      expect(buildFieldGuidance("Bioinformatics")).toContain("omics data");
+      expect(buildFieldGuidance("Computational Biology")).toContain("mathematical and computational models");
+    });
+
+    it("requires interdisciplinary programmes to cover both fields", () => {
+      const g = buildFieldGuidance("Neuroengineering");
+      expect(g).toContain("combining Neuroscience and Biomedical Engineering");
+      expect(g).toContain("must genuinely cover both");
+    });
+
+    it("resolves aliases to the canonical discipline", () => {
+      expect(buildFieldGuidance("AI")).toContain('Field guidance for "Artificial Intelligence"');
+    });
+
+    it("handles free-typed fields without inventing a profile", () => {
+      const g = buildFieldGuidance("Viticulture");
+      expect(g).toContain('Field guidance for "Viticulture" (entered by the student)');
+      expect(g).toContain("Do not fall back to a broader, generic field");
+      expect(g).not.toContain("distinct from");
+    });
+
+    it("is included in the full prompt after the student profile", () => {
+      const prompt = buildPrompt({
+        educationLevel: "Master's",
+        fieldOfStudy: "Renewable Energy Engineering",
+        currentCountry: "Kazakhstan",
+        graduationYear: 2027,
+        spheresOfInterest: ["Technology"],
+        dreamJob: "",
+        budgetTier: BUDGET_TIERS[0],
+        languageSkills: [],
+        preferredRegions: ["Europe"],
+        mustHaves: "",
+        dealBreakers: "",
+      });
+      expect(prompt.indexOf("Student profile:")).toBeLessThan(prompt.indexOf("Field guidance"));
+      expect(prompt).toContain("solar, wind, storage");
+      expect(prompt).toContain('"recommendations"');
+    });
   });
 
   // Feature: lapres, Property 10: Prompt construction includes all answer values

@@ -8,6 +8,7 @@ import { Check, ChevronsUpDown } from "lucide-react"
 import { step1Schema, type Step1Answers } from "@/lib/schemas"
 import { useQuestionnaire } from "@/stores/questionnaire"
 import { COUNTRIES } from "@/lib/data/countries"
+import { DISCIPLINES, DISCIPLINE_GROUPS } from "@/lib/data/disciplines"
 
 import PillSelector from "@/components/questionnaire/PillSelector"
 import {
@@ -31,16 +32,10 @@ const EDUCATION_OPTIONS = [
   { label: "Master's", value: "Master's" },
 ]
 
-const FIELD_OPTIONS = [
-  "Architecture", "Art & Design", "Biology", "Business Administration",
-  "Chemistry", "Civil Engineering", "Computer Science", "Data Science",
-  "Economics", "Education", "Electrical Engineering", "Environmental Science",
-  "Finance", "History", "International Relations", "Journalism",
-  "Law", "Linguistics", "Mathematics", "Mechanical Engineering",
-  "Medicine", "Music", "Nursing", "Philosophy", "Physics",
-  "Political Science", "Psychology", "Public Health", "Sociology",
-  "Urban Planning",
-]
+const FIELD_GROUPS = DISCIPLINE_GROUPS.map((group) => ({
+  group,
+  fields: DISCIPLINES.filter((d) => d.group === group),
+})).filter((g) => g.fields.length > 0)
 
 function getGraduationYears(): number[] {
   const current = new Date().getFullYear()
@@ -155,26 +150,29 @@ export default function Step1Form({ onNext }: Step1FormProps) {
                     No match — your typed value will be used.
                   </span>
                 </CommandEmpty>
-                <CommandGroup>
-                  {FIELD_OPTIONS.map((f) => (
-                    <CommandItem
-                      key={f}
-                      value={f}
-                      onSelect={(val) => {
-                        setValue("fieldOfStudy", val, { shouldValidate: true })
-                        setFieldOpen(false)
-                      }}
-                    >
-                      <Check
-                        className={cn(
-                          "mr-2 h-4 w-4",
-                          watched.fieldOfStudy === f ? "opacity-100 text-royal" : "opacity-0"
-                        )}
-                      />
-                      {f}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
+                {FIELD_GROUPS.map(({ group, fields }) => (
+                  <CommandGroup key={group} heading={group}>
+                    {fields.map((f) => (
+                      <CommandItem
+                        key={f.name}
+                        value={f.name}
+                        keywords={f.aliases}
+                        onSelect={(val) => {
+                          setValue("fieldOfStudy", val, { shouldValidate: true })
+                          setFieldOpen(false)
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            watched.fieldOfStudy === f.name ? "opacity-100 text-royal" : "opacity-0"
+                          )}
+                        />
+                        {f.name}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                ))}
               </CommandList>
             </Command>
           </PopoverContent>

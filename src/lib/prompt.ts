@@ -1,4 +1,43 @@
 import type { AllAnswers } from "@/lib/schemas";
+import { findDiscipline } from "@/lib/data/disciplines";
+
+/**
+ * Field-specific guidance so recommendations match the student's actual
+ * discipline instead of a broader or neighbouring one.
+ */
+export function buildFieldGuidance(fieldOfStudy: string): string {
+  const field = fieldOfStudy.trim();
+  const d = findDiscipline(field);
+
+  const shared =
+    "- In each rationale, name one concrete opportunity tied to this field at that institution or in that country (a research group or institute, an industry sector or employer cluster, a placement, or a scholarship). Only name real institutions and programmes; if you are not sure a specific lab exists, describe the type of opportunity instead.";
+
+  if (!d) {
+    return [
+      `Field guidance for "${field}" (entered by the student):`,
+      "- Recommend programmes that specifically match this field. Do not fall back to a broader, generic field.",
+      shared,
+    ].join("\n");
+  }
+
+  const lines = [
+    `Field guidance for "${d.name}" (${d.group}):`,
+    `- This field covers ${d.focus}.`,
+    `- Recommend programmes in this field, with titles such as: ${d.programmeTitles.join(", ")}.`,
+  ];
+  if (d.combines?.length) {
+    lines.push(
+      `- This is an interdisciplinary field combining ${d.combines.join(" and ")}; each recommended programme must genuinely cover both, not just one.`
+    );
+  }
+  if (d.distinctFrom?.length) {
+    lines.push(
+      `- It is distinct from ${d.distinctFrom.join(", ")}. Do not substitute those programmes unless the rationale explains the specific overlap.`
+    );
+  }
+  lines.push(shared);
+  return lines.join("\n");
+}
 
 /**
  * Builds the structured counseling prompt sent to GPT-4o from a student's
@@ -23,5 +62,7 @@ Student profile:
 - Preferred regions: ${answers.preferredRegions.join(", ")}
 - Must-haves: ${answers.mustHaves || "none"}
 - Deal-breakers: ${answers.dealBreakers || "none"}
+
+${buildFieldGuidance(answers.fieldOfStudy)}
 `.trim();
 }

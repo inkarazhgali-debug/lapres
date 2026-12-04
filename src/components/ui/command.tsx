@@ -84,7 +84,10 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accentLight aria-selected:text-ink data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      // cmdk 1.x renders data-disabled="false" on enabled items, so the
+      // disabled styles must match the value, not just the attribute.
+      // A bare data-[disabled] selector disables clicks on every item.
+      "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none aria-selected:bg-accentLight aria-selected:text-ink data-[disabled=true]:pointer-events-none data-[disabled=true]:cursor-default data-[disabled=true]:opacity-50",
       className
     )}
     {...props}
