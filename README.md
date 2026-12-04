@@ -42,12 +42,18 @@ npm install
 
 ### 3. Create the database schema
 
-Apply `supabase/migrations/001_initial.sql`, which creates the `profiles` and
-`sessions` tables, their RLS policies, and the trigger that creates a profile
-for every new user. Either:
+Apply the files in `supabase/migrations/` in order:
 
-- paste the file's contents into **Supabase Dashboard → SQL Editor** and run
-  it once (simplest; no CLI needed), or
+- `001_initial.sql` creates the `profiles` and `sessions` tables, their RLS
+  policies, and the trigger that creates a profile for every new user.
+- `002_grant_api_privileges.sql` grants signed-in users access to those tables.
+  Newer Supabase projects don't grant this automatically; without it every
+  query fails with `permission denied for table profiles`.
+
+Either:
+
+- paste each file's contents into **Supabase Dashboard → SQL Editor** and run
+  them once, in order (simplest; no CLI needed), or
 - with the Supabase CLI (this repo has no `supabase/config.toml`, so run
   `supabase init` first and keep the existing `migrations` folder):
   ```bash
