@@ -16,7 +16,14 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     calls.push({ url: input, init });
     const u = new URL(input);
-    const key = u.host === "www.wikidata.org" ? `wd:${u.searchParams.get("action")}:${u.searchParams.get("ids") ?? ""}` : u.host;
+    const key =
+      u.host === "www.wikidata.org"
+        ? `wd:${u.searchParams.get("action")}:${u.searchParams.get("ids") ?? ""}`
+        : u.host === "commons.wikimedia.org" && u.searchParams.get("generator")
+          ? "commons:category"
+          : u.host === "commons.wikimedia.org" && u.searchParams.get("titles") === "File:Leuven Grote Markt.jpg"
+            ? "commons:location"
+            : u.host;
     const body = routes[key];
     if (body instanceof Response) return body;
     return body === undefined ? json({}, 404) : json(body);
@@ -87,6 +94,58 @@ describe("resolveInstitution", () => {
     routes["wd:wbsearchentities:"] = { search: [{ id: "Q833670", match: { type: "alias", text: "KU Leuven" } }] };
     expect((await resolveInstitution("KU Leuven", "Belgium"))?.wikidataId).toBe("Q833670");
     expect(await resolveInstitution("KU Leuven", "Japan")).toBeNull();
+  });
+
+  it("builds an attributed gallery from the university's own category and labels the location photo", async () => {
+    happyRoutes();
+    const item = structuredClone(LEUVEN) as typeof LEUVEN & { claims: Record<string, unknown> };
+    item.claims.P373 = [{ mainsnak: { datavalue: { value: "KU Leuven" } } }];
+    item.claims.P131 = [{ mainsnak: { datavalue: { value: { id: "Q118958" } } } }];
+    routes["wd:wbgetentities:Q833670"] = { entities: { Q833670: item } };
+    routes["wd:wbgetentities:Q118958"] = {
+      entities: { Q118958: { labels: { en: { value: "Leuven" } }, claims: { P18: [{ mainsnak: { datavalue: { value: "Leuven Grote Markt.jpg" } } }] } } },
+    };
+    const file = (title: string, mime = "image/jpeg", author = "A. Photographer") => ({
+      title,
+      imageinfo: [{
+        mime,
+        thumburl: `https://upload.wikimedia.org/x/${encodeURIComponent(title)}`,
+        thumbwidth: 1200, thumbheight: 800,
+        descriptionurl: `https://commons.wikimedia.org/wiki/${encodeURIComponent(title)}`,
+        extmetadata: { Artist: { value: author }, LicenseShortName: { value: "CC BY 4.0" }, ImageDescription: { value: `<p>${title}</p>` } },
+      }],
+    });
+    routes["commons:category"] = {
+      query: { pages: {
+        "1": file("File:University Library Leuven.jpg"),
+        "2": file("File:KU Leuven logo.svg", "image/svg+xml"),
+        "3": file("File:KU Leuven campus map.png", "image/png"),
+        "4": file("File:Arenberg Castle.jpg"),
+        "5": file("File:Annual report.pdf", "application/pdf"),
+      } },
+    };
+    routes["commons:location"] = { query: { pages: { "9": file("File:Leuven Grote Markt.jpg", "image/jpeg", "City Photographer") } } };
+
+    const r = await resolveInstitution("KU Leuven", "Belgium");
+    expect(r?.location).toBe("Leuven");
+    const titles = r!.gallery.map((p) => decodeURIComponent(p.pageUrl.split("/wiki/")[1]));
+    expect(titles).toEqual([
+      "File:University_Hall_Leuven.jpg".replace(/_/g, " "),
+      "File:University Library Leuven.jpg",
+      "File:Arenberg Castle.jpg",
+      "File:Leuven Grote Markt.jpg",
+    ].map((t) => (t.startsWith("File:University Hall") ? "File:University_Hall_Leuven.jpg" : t)));
+    // Logos, maps and documents are never shown as campus photos.
+    expect(titles.join(" ")).not.toMatch(/logo|map|report/i);
+    // Every photo is attributed; the city photo is labelled as the location.
+    for (const p of r!.gallery) {
+      expect(p.author).toBeTruthy();
+      expect(p.licence).toBeTruthy();
+      expect(new URL(p.src).hostname).toBe("upload.wikimedia.org");
+    }
+    const city = r!.gallery.find((p) => p.subject === "location")!;
+    expect(city.caption).toBe("Leuven, where the university is located");
+    expect(r!.gallery.filter((p) => p.subject === "location")).toHaveLength(1);
   });
 
   it("returns null when the only candidate is in another country", async () => {

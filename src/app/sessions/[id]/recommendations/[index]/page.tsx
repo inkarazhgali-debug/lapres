@@ -12,6 +12,7 @@ import { UUID_RE, parseIndex, recommendationRef } from "@/lib/saved-items";
 
 import Provenance, { type ProvenanceKind } from "@/components/recommendation/Provenance";
 import SaveButton from "@/components/recommendation/SaveButton";
+import PhotoGallery from "@/components/recommendation/PhotoGallery";
 
 export const metadata: Metadata = {
   title: "Explore this option — L'Après",
@@ -142,7 +143,9 @@ export default async function RecommendationDetailPage({
             </figure>
           )}
           <div className="p-6">
-            <p className="text-xs font-semibold uppercase tracking-widest text-royal">{recommendation.country}</p>
+            <p className="text-xs font-semibold uppercase tracking-widest text-royal">
+              {record?.location ? `${record.location} · ${recommendation.country}` : recommendation.country}
+            </p>
             <h1 className="mt-1 break-words font-serif text-3xl font-semibold text-ink">{recommendation.institution}</h1>
             <p className="mt-1 text-base font-medium text-ink/80">{recommendation.program}</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -160,6 +163,8 @@ export default async function RecommendationDetailPage({
         <p className="text-center text-sm text-ink/75">
           You don&apos;t need to have everything figured out yet. Take what&apos;s useful here and leave the rest.
         </p>
+
+        {record && record.gallery.length > 1 && <PhotoGallery photos={record.gallery.slice(1)} name={record.name} />}
 
         <Section title="Why this could suit you" provenance="ai">
           <p>{recommendation.rationale}</p>

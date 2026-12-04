@@ -64,7 +64,11 @@ const LEUVEN: InstitutionRecord = {
     pageUrl: "https://commons.wikimedia.org/wiki/File:x.jpg",
     author: "Jane Photographer",
     licence: "CC BY-SA 4.0",
+    subject: "institution",
+    caption: null,
   },
+  location: "Leuven",
+  gallery: [],
 };
 
 async function render(id = SESSION_ID, index = "0") {

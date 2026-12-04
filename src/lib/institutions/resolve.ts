@@ -15,15 +15,31 @@ export interface InstitutionRecord {
   officialWebsite: string | null;
   foundedYear: number | null;
   summary: { text: string; url: string } | null;
-  image: {
-    src: string;
-    width: number;
-    height: number;
-    pageUrl: string;
-    author: string | null;
-    licence: string | null;
-  } | null;
+  /** Main photo (Wikidata P18), kept for existing callers. */
+  image: Photo | null;
+  /** Wikidata P131 label, e.g. the city. */
+  location: string | null;
+  /**
+   * Photos with attribution: the main photo, photos from the institution's
+   * own Commons category (P373), and one photo of its location (P131),
+   * which is labelled as the location, never as the university.
+   */
+  gallery: Photo[];
 }
+
+export interface Photo {
+  src: string;
+  width: number;
+  height: number;
+  pageUrl: string;
+  author: string | null;
+  licence: string | null;
+  /** What the photo shows, from its source: "institution" or "location". */
+  subject: "institution" | "location";
+  caption: string | null;
+}
+
+const GALLERY_LIMIT = 6;
 
 /** Wikimedia asks automated clients to identify themselves. */
 export const USER_AGENT =
@@ -85,6 +101,64 @@ function entityIds(entity: Entity, property: string): string[] {
 
 function stripHtml(value: string): string {
   return value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+}
+
+function commonsFileInfoUrl(files: string[]): string {
+  return `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({
+    action: "query",
+    format: "json",
+    prop: "imageinfo",
+    iiprop: "url|extmetadata|mime",
+    iiurlwidth: "1200",
+    titles: files.map((f) => `File:${f}`).join("|"),
+  })}`;
+}
+
+/** Photographs only: maps, logos, diagrams and documents are skipped. */
+const PHOTO_MIME = /^image\/(jpeg|png|webp)$/;
+const NOT_A_PHOTO =
+  /\b(logo|seal|coat of arms|wappen|map|plan|diagram|signature|emblem|flag|document|letter|card|certificate|manuscript|scan|poster|book|page|prototype|game|chart|graph|screenshot|portrait|assignment|report|award|medal|stamp|coin|banknote|literature|leaflet|pamphlet|flyer|brochure|newspaper|campaign)\b/i;
+/** Category files must look like campus, architecture or student-life photos. */
+const PLACE_WORDS =
+  /\b(campus|building|buildings|hall|library|castle|college|faculty|aerial|view|entrance|quad|quadrangle|courtyard|tower|auditorium|panorama|exterior|facade|façade|lecture|garden|gardens|square|street|residence|dormitory|students|graduation|chapel|museum|rectorate|gebäude|bibliothek)\b/i;
+/** Wikimedia's own image servers. */
+const WIKIMEDIA_IMAGE_HOSTS = new Set(["upload.wikimedia.org", "thumb.wikimedia.org"]);
+
+/**
+ * Parses a Commons imageinfo response into attributed photos.
+ * `strict` (used for category members) additionally requires a JPEG whose
+ * title or description describes a place, so documents, artefacts and
+ * screenshots filed under the university are never shown as campus photos.
+ */
+function photosFrom(res: Json | null, subject: Photo["subject"], strict = false): Photo[] {
+  const pages = (res?.query as { pages?: Record<string, { title?: string; imageinfo?: Json[] }> } | undefined)?.pages;
+  if (!pages) return [];
+  const photos: Photo[] = [];
+  for (const page of Object.values(pages)) {
+    const info = page.imageinfo?.[0];
+    if (!info) continue;
+    if (typeof info.mime === "string" && !PHOTO_MIME.test(info.mime)) continue;
+    if (strict && info.mime !== "image/jpeg") continue;
+    const src = httpUrl(info.thumburl);
+    const pageUrl = httpUrl(info.descriptionurl);
+    if (!src || !pageUrl || !WIKIMEDIA_IMAGE_HOSTS.has(new URL(src).hostname)) continue;
+    const meta = (info.extmetadata ?? {}) as Record<string, { value?: string }>;
+    const description = meta.ImageDescription?.value ? stripHtml(meta.ImageDescription.value) : "";
+    const words = `${(page.title ?? "").replace(/[_\-.]/g, " ")} ${description}`;
+    if (NOT_A_PHOTO.test(words)) continue;
+    if (strict && !PLACE_WORDS.test(words)) continue;
+    photos.push({
+      src,
+      width: Number(info.thumbwidth) || 1200,
+      height: Number(info.thumbheight) || 800,
+      pageUrl,
+      author: meta.Artist?.value ? stripHtml(meta.Artist.value).slice(0, 120) || null : null,
+      licence: meta.LicenseShortName?.value ? stripHtml(meta.LicenseShortName.value) : null,
+      subject,
+      caption: description ? description.slice(0, 140) : null,
+    });
+  }
+  return photos;
 }
 
 function httpUrl(value: unknown): string | null {
@@ -172,24 +246,40 @@ export async function resolveInstitution(
 
   const enwikiTitle = entity.sitelinks?.enwiki?.title;
   const imageFile = claimValues(entity, "P18").find((v): v is string => typeof v === "string");
+  const commonsCategory = claimValues(entity, "P373").find((v): v is string => typeof v === "string");
+  const locationId = entityIds(entity, "P131")[0];
 
-  const [summaryRes, imageRes] = await Promise.all([
+  const [summaryRes, imageRes, categoryRes, locationRes] = await Promise.all([
     enwikiTitle
       ? fetchJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(enwikiTitle.replace(/ /g, "_"))}`)
       : Promise.resolve(null),
-    imageFile
+    imageFile ? fetchJson(commonsFileInfoUrl([imageFile])) : Promise.resolve(null),
+    commonsCategory
       ? fetchJson(
           `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({
             action: "query",
             format: "json",
+            generator: "categorymembers",
+            gcmtitle: `Category:${commonsCategory}`,
+            gcmtype: "file",
+            gcmlimit: "12",
             prop: "imageinfo",
-            iiprop: "url|extmetadata",
+            iiprop: "url|extmetadata|mime",
             iiurlwidth: "1200",
-            titles: `File:${imageFile}`,
           })}`
         )
       : Promise.resolve(null),
+    locationId
+      ? fetchJson(wikidataUrl({ action: "wbgetentities", ids: locationId, props: "labels|claims", languages: "en" }))
+      : Promise.resolve(null),
   ]);
+
+  const locationEntity = (locationRes?.entities as Record<string, Entity> | undefined)?.[locationId ?? ""];
+  const location = locationEntity?.labels?.en?.value ?? null;
+  const locationFile = locationEntity
+    ? claimValues(locationEntity, "P18").find((v): v is string => typeof v === "string")
+    : undefined;
+  const locationImageRes = locationFile ? await fetchJson(commonsFileInfoUrl([locationFile])) : null;
 
   let summary: InstitutionRecord["summary"] = null;
   const extract = summaryRes?.extract;
@@ -198,25 +288,26 @@ export async function resolveInstitution(
     summary = { text: extract.trim(), url: httpUrl(pageUrl)! };
   }
 
-  let image: InstitutionRecord["image"] = null;
-  const pages = (imageRes?.query as { pages?: Record<string, { imageinfo?: Json[] }> } | undefined)?.pages;
-  const info = pages ? Object.values(pages)[0]?.imageinfo?.[0] : undefined;
-  if (info && httpUrl(info.thumburl) && httpUrl(info.descriptionurl)) {
-    const meta = (info.extmetadata ?? {}) as Record<string, { value?: string }>;
-    const src = httpUrl(info.thumburl)!;
-    if (new URL(src).hostname === "upload.wikimedia.org") {
-      image = {
-        src,
-        width: Number(info.thumbwidth) || 1200,
-        height: Number(info.thumbheight) || 800,
-        pageUrl: httpUrl(info.descriptionurl)!,
-        author: meta.Artist?.value ? stripHtml(meta.Artist.value).slice(0, 120) || null : null,
-        licence: meta.LicenseShortName?.value ? stripHtml(meta.LicenseShortName.value) : null,
-      };
-    }
+  const image = photosFrom(imageRes, "institution")[0] ?? null;
+  const categoryPhotos = photosFrom(categoryRes, "institution", true);
+  const locationPhoto = photosFrom(locationImageRes, "location").map((p) => ({
+    ...p,
+    caption: location ? `${location}, where the university is located` : p.caption,
+  }))[0];
+
+  const seen = new Set<string>();
+  const gallery: Photo[] = [];
+  for (const p of [image, ...categoryPhotos, locationPhoto]) {
+    if (!p || seen.has(p.pageUrl) || gallery.length >= GALLERY_LIMIT) continue;
+    seen.add(p.pageUrl);
+    gallery.push(p);
   }
+  // Keep a location photo in the gallery even when category photos fill it.
+  if (locationPhoto && !seen.has(locationPhoto.pageUrl)) gallery[gallery.length - 1] = locationPhoto;
 
   return {
+    location,
+    gallery,
     wikidataId: match.id,
     wikidataUrl: `https://www.wikidata.org/wiki/${match.id}`,
     name: match.label || institution,

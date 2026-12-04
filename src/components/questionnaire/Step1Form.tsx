@@ -11,6 +11,7 @@ import { COUNTRIES } from "@/lib/data/countries"
 import { DISCIPLINES, DISCIPLINE_GROUPS } from "@/lib/data/disciplines"
 
 import PillSelector from "@/components/questionnaire/PillSelector"
+import DiscoveryHelper from "@/components/questionnaire/DiscoveryHelper"
 import {
   Popover,
   PopoverContent,
@@ -56,6 +57,7 @@ export default function Step1Form({ onNext }: Step1FormProps) {
   const { answers, setAnswers } = useQuestionnaire()
   const [fieldOpen, setFieldOpen] = useState(false)
   const [countryOpen, setCountryOpen] = useState(false)
+  const [discoveryOpen, setDiscoveryOpen] = useState(false)
 
   const graduationYears = getGraduationYears()
 
@@ -95,7 +97,7 @@ export default function Step1Form({ onNext }: Step1FormProps) {
       {/* Education Level */}
       <div>
         <label className="mb-2 block text-sm font-medium text-ink">
-          Education Level <span className="text-red-500">*</span>
+          Where are you in your studies? <span className="text-red-500">*</span>
         </label>
         <Controller
           name="educationLevel"
@@ -120,7 +122,7 @@ export default function Step1Form({ onNext }: Step1FormProps) {
       {/* Field of Study */}
       <div>
         <label className="mb-2 block text-sm font-medium text-ink">
-          Field of Study <span className="text-red-500">*</span>
+          What would you like to study? <span className="text-red-500">*</span>
         </label>
         <Popover open={fieldOpen} onOpenChange={setFieldOpen}>
           <PopoverTrigger asChild>
@@ -180,12 +182,27 @@ export default function Step1Form({ onNext }: Step1FormProps) {
         {errors.fieldOfStudy && (
           <p className="mt-1 text-xs text-red-500">{errors.fieldOfStudy.message}</p>
         )}
+        {!discoveryOpen ? (
+          <button
+            type="button"
+            onClick={() => setDiscoveryOpen(true)}
+            className="mt-2 rounded-md px-1 py-1 text-sm font-medium text-royal underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal"
+          >
+            Not sure yet? Let&apos;s explore together
+          </button>
+        ) : (
+          <DiscoveryHelper
+            selected={watched.fieldOfStudy}
+            onChoose={(field) => setValue("fieldOfStudy", field, { shouldValidate: true })}
+            onClose={() => setDiscoveryOpen(false)}
+          />
+        )}
       </div>
 
       {/* Current Country */}
       <div>
         <label className="mb-2 block text-sm font-medium text-ink">
-          Current Country <span className="text-red-500">*</span>
+          Where are you living now? <span className="text-red-500">*</span>
         </label>
         <Popover open={countryOpen} onOpenChange={setCountryOpen}>
           <PopoverTrigger asChild>
@@ -240,7 +257,7 @@ export default function Step1Form({ onNext }: Step1FormProps) {
       {/* Graduation Year */}
       <div>
         <label className="mb-2 block text-sm font-medium text-ink">
-          Graduation Year <span className="text-red-500">*</span>
+          When do you expect to graduate? <span className="text-red-500">*</span>
         </label>
         <Controller
           name="graduationYear"

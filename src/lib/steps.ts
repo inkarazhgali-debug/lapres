@@ -24,26 +24,26 @@ export interface StepDefinition {
 export const STEPS: StepDefinition[] = [
   {
     step: 1,
-    title: "Who Are You?",
-    subtitle: "Tell us about your educational background and where you're based.",
+    title: "A little about you",
+    subtitle: "Tell us a little about yourself. There are no wrong answers, and you can change anything later.",
     schema: step1Schema,
   },
   {
     step: 2,
-    title: "What Moves You?",
-    subtitle: "Share the fields that excite you and the career you're working towards.",
+    title: "What interests you",
+    subtitle: "Share what you're curious about. It's fine if your future plans are still taking shape.",
     schema: step2Schema,
   },
   {
     step: 3,
-    title: "Practical Realities",
-    subtitle: "Help us understand your budget and the languages you speak.",
+    title: "Practical things",
+    subtitle: "A rough idea of your budget and languages helps us suggest realistic options.",
     schema: step3Schema,
   },
   {
     step: 4,
-    title: "Where in the World?",
-    subtitle: "Pick your preferred regions and any hard constraints.",
+    title: "Where you might like to be",
+    subtitle: "Choose places you'd consider, and anything that matters to you. Choose No Preference if you're open to anywhere.",
     schema: step4Schema,
   },
 ];

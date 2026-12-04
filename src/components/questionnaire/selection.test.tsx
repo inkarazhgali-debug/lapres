@@ -128,12 +128,12 @@ describe("Step1Form selection", () => {
 
     await user.click(screen.getByRole("button", { name: "Bachelor's" }));
 
-    const field = await openPicker(user, "Field of Study");
+    const field = await openPicker(user, "What would you like to study?");
     await user.click(within(field.list).getByRole("option", { name: "Synthetic Biology" }));
     expect(field.trigger.textContent).toContain("Synthetic Biology");
     expect(screen.queryByRole("listbox")).toBeNull();
 
-    const country = await openPicker(user, "Current Country");
+    const country = await openPicker(user, "Where are you living now?");
     await user.type(screen.getByPlaceholderText("Search countries…"), "Fra");
     await user.click(within(country.list).getByRole("option", { name: "France" }));
     expect(country.trigger.textContent).toContain("France");
@@ -160,20 +160,73 @@ describe("Step1Form selection", () => {
     const user = userEvent.setup();
     render(<Step1Form onNext={vi.fn()} />);
 
-    let field = await openPicker(user, "Field of Study");
+    let field = await openPicker(user, "What would you like to study?");
     await user.type(screen.getByPlaceholderText("Search or type a field…"), "AI");
     await user.click(within(field.list).getByRole("option", { name: "Artificial Intelligence" }));
     expect(field.trigger.textContent).toContain("Artificial Intelligence");
 
-    field = await openPicker(user, "Field of Study");
+    field = await openPicker(user, "What would you like to study?");
     await user.click(within(field.list).getByRole("option", { name: "Neuroscience" }));
     expect(field.trigger.textContent).toContain("Neuroscience");
+  });
+
+  it("lets an unsure student discover, compare and change a field, then continue", async () => {
+    const user = userEvent.setup();
+    const onNext = vi.fn();
+    render(<Step1Form onNext={onNext} />);
+
+    await user.click(screen.getByRole("button", { name: "Not sure yet? Let's explore together" }));
+    expect(screen.getByRole("heading", { name: "Let's explore together" })).toBeTruthy();
+
+    // Nothing chosen yet: a gentle message, no suggestions.
+    await user.click(screen.getByRole("button", { name: "Show fields worth exploring" }));
+    expect(screen.getByText(/We haven't found the right matches yet/)).toBeTruthy();
+
+    // "I'm not sure" is offered for every question; real answers replace it.
+    expect(screen.getAllByRole("button", { name: "I'm not sure" })).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Biology" }));
+    await user.click(screen.getByRole("button", { name: "Experimenting in a lab" }));
+    await user.click(screen.getByRole("button", { name: "People's health" }));
+    await user.click(screen.getByRole("button", { name: "Show fields worth exploring" }));
+
+    expect(screen.getByText(/not a test or a verdict/)).toBeTruthy();
+    const choose = screen.getByRole("button", { name: "Explore Biotechnology" });
+    await user.click(choose);
+    expect(screen.getByRole("button", { name: "Chosen" }).getAttribute("aria-pressed")).toBe("true");
+
+    // Changing their mind is fine.
+    const other = screen.getAllByRole("button", { name: /^Explore / })[0];
+    const otherName = other.textContent!.replace(/^Explore /, "");
+    await user.click(other);
+    const trigger = screen.getByText("What would you like to study?").parentElement!.querySelector("button[aria-expanded]")!;
+    expect(trigger.textContent).toContain(otherName);
+
+    await user.click(screen.getByRole("button", { name: "Bachelor's" }));
+    await openPicker(user, "Where are you living now?");
+    await user.type(screen.getByPlaceholderText("Search countries…"), "Ken");
+    await user.click(within(screen.getByRole("listbox")).getByRole("option", { name: "Kenya" }));
+    await user.click(screen.getByRole("button", { name: String(new Date().getFullYear() + 1) }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(onNext).toHaveBeenCalledTimes(1);
+    expect(useQuestionnaire.getState().answers.fieldOfStudy).toBe(otherName);
+  });
+
+  it("keeps the direct path: closing discovery leaves the field picker as before", async () => {
+    const user = userEvent.setup();
+    render(<Step1Form onNext={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Not sure yet? Let's explore together" }));
+    await user.click(screen.getByRole("button", { name: "I'd rather pick from the list" }));
+    expect(screen.queryByRole("heading", { name: "Let's explore together" })).toBeNull();
+    const field = await openPicker(user, "What would you like to study?");
+    await user.click(within(field.list).getByRole("option", { name: "Robotics" }));
+    expect(field.trigger.textContent).toContain("Robotics");
   });
 
   it("shows the required new disciplines as selectable options", async () => {
     const user = userEvent.setup();
     render(<Step1Form onNext={vi.fn()} />);
-    const { list } = await openPicker(user, "Field of Study");
+    const { list } = await openPicker(user, "What would you like to study?");
     for (const name of [
       "Bioengineering", "Biomedical Engineering", "Biotechnology", "Computational Biology",
       "Synthetic Biology", "Genetic Engineering", "Neuroscience", "Biomedical Sciences",
