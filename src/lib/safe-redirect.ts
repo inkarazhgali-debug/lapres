@@ -25,6 +25,15 @@ export const AUTH_ERROR_MESSAGES: Record<string, string> = {
   missing_code: "That sign-in link is incomplete. Please try signing in again.",
   oauth: "We couldn't complete sign-in. Please try again.",
   access_denied: "Sign-in was cancelled.",
+  // The link was opened in a different browser or device from the one that
+  // started sign-up, so the PKCE code verifier cookie isn't there. Supabase
+  // has already confirmed the email by this point; only the auto sign-in failed.
+  verifier_missing:
+    "Your email is confirmed, but the link was opened in a different browser or device. Please sign in with your email and password.",
+  link_expired:
+    "That link has expired or was already used. Try signing in; if your email isn't confirmed yet, sign up again to get a new link.",
+  confirm_failed:
+    "We couldn't confirm your email. The link may have expired or already been used. Try signing in, or sign up again to get a new link.",
 };
 
 /**

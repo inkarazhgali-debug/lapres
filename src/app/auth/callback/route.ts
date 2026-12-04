@@ -18,9 +18,16 @@ export async function GET(request: NextRequest) {
   const next = safeRedirectPath(searchParams.get("next"));
 
   // The provider reports failures (e.g. the user cancelled) via ?error=.
+  // Expired or already-used email links arrive as
+  // ?error=access_denied&error_code=otp_expired.
   const providerError = searchParams.get("error");
   if (providerError) {
-    const errorCode = providerError === "access_denied" ? "access_denied" : "oauth";
+    const errorCode =
+      searchParams.get("error_code") === "otp_expired"
+        ? "link_expired"
+        : providerError === "access_denied"
+          ? "access_denied"
+          : "oauth";
     return NextResponse.redirect(`${origin}/auth?error=${errorCode}`);
   }
 
@@ -50,8 +57,11 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    console.error("exchangeCodeForSession failed:", error.message);
-    return NextResponse.redirect(`${origin}/auth?error=oauth`);
+    console.error("exchangeCodeForSession failed:", error.code ?? error.name, error.message);
+    // The PKCE verifier cookie only exists in the browser that called
+    // signUp()/signInWithOAuth(). Opening the link anywhere else fails here.
+    const errorCode = error.code === "pkce_code_verifier_not_found" ? "verifier_missing" : "oauth";
+    return NextResponse.redirect(`${origin}/auth?error=${errorCode}`);
   }
 
   return NextResponse.redirect(`${origin}${next}`);

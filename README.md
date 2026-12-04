@@ -70,7 +70,14 @@ In **Authentication → URL Configuration**:
 In **Authentication → Providers**:
 
 - **Email:** enabled. With "Confirm email" on, new users get a confirmation
-  link that returns them to `/auth/callback` and signs them in.
+  link. In **Authentication → Emails → Confirm signup**, change the link to:
+  ```html
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/dashboard">Confirm your email</a>
+  ```
+  This route verifies the link on the server, so it works in any browser or
+  device. The default `{{ .ConfirmationURL }}` link goes through
+  `/auth/callback` and only signs the user in when opened in the same
+  browser they signed up in.
 - **Google (optional):** enable it and paste a Google OAuth client ID and secret.
   In Google Cloud Console, add `https://<your-project-ref>.supabase.co/auth/v1/callback`
   as an authorised redirect URI.
