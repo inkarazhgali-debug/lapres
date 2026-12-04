@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { createClient } from "@/lib/supabase/server";
 import { allAnswersSchema } from "@/lib/schemas";
+import { logSupabaseError } from "@/lib/log-supabase-error";
 
 import EmptyState from "@/components/dashboard/EmptyState";
 import ProfileSummary from "@/components/dashboard/ProfileSummary";
@@ -64,9 +65,16 @@ export default async function DashboardPage() {
       .order("created_at", { ascending: false }),
   ]);
 
-  // Generic messages only: raw database errors are not shown to users.
-  if (profileResult.error) throw new Error("Failed to load profile.");
-  if (sessionsResult.error) throw new Error("Failed to load sessions.");
+  // The real cause is logged server-side (code and message only); users only
+  // ever see the generic error boundary.
+  if (profileResult.error) {
+    logSupabaseError("dashboard.loadProfile", profileResult.error);
+    throw new Error("Failed to load profile.");
+  }
+  if (sessionsResult.error) {
+    logSupabaseError("dashboard.loadSessions", sessionsResult.error);
+    throw new Error("Failed to load sessions.");
+  }
 
   const storedAnswers = profileResult.data?.answers ?? null;
   const parsedAnswers =
