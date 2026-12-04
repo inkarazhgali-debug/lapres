@@ -12,6 +12,7 @@ const PROTECTED_PAGE_PREFIXES = [
   "/questionnaire",
   "/results",
   "/sessions",
+  "/ask",
 ];
 
 /**
@@ -19,7 +20,7 @@ const PROTECTED_PAGE_PREFIXES = [
  * Unauthenticated requests get a 401 JSON response (never an HTML redirect),
  * so fetch() callers can handle it programmatically.
  */
-const PROTECTED_API_PREFIXES = ["/api/recommend"];
+const PROTECTED_API_PREFIXES = ["/api/recommend", "/api/ask"];
 
 function matchesAny(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((prefix) => pathname.startsWith(prefix));

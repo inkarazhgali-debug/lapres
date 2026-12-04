@@ -10,6 +10,11 @@ export function parseExploreQuery(params: { name?: string | string[]; country?: 
   return { name, country };
 }
 
+/** Opens Ask with a university as context. */
+export function askAboutUniversityPath(name: string, country: string): string {
+  return `/ask?${new URLSearchParams({ university: name, country })}`;
+}
+
 /** Link to a university's public Explore profile. */
 export function exploreUniversityPath(name: string, country: string): string {
   return `/explore/university?${new URLSearchParams({ name, country })}`;

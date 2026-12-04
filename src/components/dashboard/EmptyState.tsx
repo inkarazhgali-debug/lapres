@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 
+import FleurMark from "@/components/brand/FleurMark";
+
 interface EmptyStateProps {
   icon: LucideIcon;
   title: string;
@@ -16,8 +18,13 @@ export default function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div className="break-words rounded-2xl border border-dashed border-gold/50 bg-white/70 px-6 py-10 text-center backdrop-blur-sm">
-      <Icon aria-hidden="true" className="mx-auto h-8 w-8 text-royal" strokeWidth={1.5} />
+    <div className="relative overflow-hidden break-words rounded-2xl border border-dashed border-gold/50 bg-gradient-to-br from-white/80 via-cream/80 to-accentLight/80 px-6 py-10 text-center backdrop-blur-sm">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-6 -top-6 opacity-[0.07]">
+        <FleurMark size={140} />
+      </div>
+      <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-gold/40 bg-white shadow-sm">
+        <Icon aria-hidden="true" className="h-7 w-7 text-royal" strokeWidth={1.5} />
+      </span>
       <h3 className="mt-3 font-serif text-lg font-semibold text-ink">{title}</h3>
       <p className="mx-auto mt-1 max-w-md text-sm text-ink/70">{description}</p>
       {action && (

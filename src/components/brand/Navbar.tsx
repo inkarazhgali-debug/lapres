@@ -13,11 +13,15 @@ const linkClass =
   "whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-accentLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2";
 
 /** Main sections. `href: null` marks a section that isn't built yet. */
-export const NAV_ITEMS: { label: string; href: string | null; match?: string[] }[] = [
+export const NAV_ITEMS: { label: string; href: string | null; match?: string[]; soon?: string }[] = [
   { label: "Discover", href: "/questionnaire", match: ["/questionnaire", "/results"] },
   { label: "Explore", href: "/explore", match: ["/explore"] },
-  { label: "Ask", href: null },
-  { label: "Opportunities", href: null },
+  { label: "Ask", href: "/ask", match: ["/ask"] },
+  {
+    label: "Opportunities",
+    href: null,
+    soon: "Coming soon: internships, scholarships and graduate opportunities",
+  },
   { label: "My Journey", href: "/dashboard", match: ["/dashboard", "/sessions"] },
 ];
 
@@ -92,11 +96,12 @@ export default function Navbar() {
                 <span
                   key={item.label}
                   aria-disabled="true"
-                  title="Coming soon"
-                  className="inline-flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-ink/45"
+                  title={item.soon}
+                  className="group relative inline-flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-ink/50"
                 >
                   {item.label}
-                  <span className="rounded-full border border-border px-1.5 text-[10px] font-semibold uppercase tracking-wider">Soon</span>
+                  <span className="rounded-full border border-gold/50 bg-accentLight px-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink/70">Soon</span>
+                  <span className="sr-only">: {item.soon}</span>
                 </span>
               )
             )}

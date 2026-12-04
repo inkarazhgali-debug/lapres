@@ -34,8 +34,13 @@ export interface Photo {
   pageUrl: string;
   author: string | null;
   licence: string | null;
-  /** What the photo shows, from its source: "institution" or "location". */
-  subject: "institution" | "location";
+  /**
+   * What the photo shows: the institution itself, its surrounding area or
+   * city, or a general illustration of a subject (never a specific campus).
+   */
+  subject: "institution" | "location" | "topic";
+  /** Commons file title, e.g. "File:X.jpg" (used to match batched results). */
+  file?: string;
   caption: string | null;
 }
 
@@ -48,9 +53,9 @@ export const USER_AGENT =
 const WEEK = 60 * 60 * 24 * 7;
 const TIMEOUT_MS = 4000;
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
-async function fetchJson(url: string): Promise<Json | null> {
+export async function fetchJson(url: string): Promise<Json | null> {
   try {
     const res = await fetch(url, {
       headers: { "User-Agent": USER_AGENT, "Api-User-Agent": USER_AGENT, Accept: "application/json" },
@@ -73,12 +78,12 @@ async function fetchJson(url: string): Promise<Json | null> {
 
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 
-function wikidataUrl(params: Record<string, string>): string {
+export function wikidataUrl(params: Record<string, string>): string {
   return `${WIKIDATA_API}?${new URLSearchParams({ format: "json", ...params })}`;
 }
 
 type Claim = { mainsnak?: { datavalue?: { value?: unknown } } };
-type Entity = {
+export type Entity = {
   id?: string;
   labels?: Record<string, { value: string }>;
   aliases?: Record<string, { value: string }[]>;
@@ -87,13 +92,13 @@ type Entity = {
   sitelinks?: Record<string, { title: string }>;
 };
 
-function claimValues(entity: Entity, property: string): unknown[] {
+export function claimValues(entity: Entity, property: string): unknown[] {
   return (entity.claims?.[property] ?? [])
     .map((c) => c.mainsnak?.datavalue?.value)
     .filter((v) => v !== undefined);
 }
 
-function entityIds(entity: Entity, property: string): string[] {
+export function entityIds(entity: Entity, property: string): string[] {
   return claimValues(entity, property)
     .map((v) => (v as { id?: string }).id)
     .filter((id): id is string => typeof id === "string");
@@ -103,7 +108,7 @@ function stripHtml(value: string): string {
   return value.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
 }
 
-function commonsFileInfoUrl(files: string[]): string {
+export function commonsFileInfoUrl(files: string[]): string {
   return `https://commons.wikimedia.org/w/api.php?${new URLSearchParams({
     action: "query",
     format: "json",
@@ -117,7 +122,7 @@ function commonsFileInfoUrl(files: string[]): string {
 /** Photographs only: maps, logos, diagrams and documents are skipped. */
 const PHOTO_MIME = /^image\/(jpeg|png|webp)$/;
 const NOT_A_PHOTO =
-  /\b(logo|seal|coat of arms|wappen|map|plan|diagram|signature|emblem|flag|document|letter|card|certificate|manuscript|scan|poster|book|page|prototype|game|chart|graph|screenshot|portrait|assignment|report|award|medal|stamp|coin|banknote|literature|leaflet|pamphlet|flyer|brochure|newspaper|campaign)\b/i;
+  /\b(logo|seal|coat of arms|wappen|map|plan|diagram|signature|emblem|flag|satellite|topography|topographic|location map|harta|document|letter|card|certificate|manuscript|scan|poster|book|page|prototype|game|chart|graph|screenshot|portrait|assignment|report|award|medal|stamp|coin|banknote|literature|leaflet|pamphlet|flyer|brochure|newspaper|campaign)\b/i;
 /** Category files must look like campus, architecture or student-life photos. */
 const PLACE_WORDS =
   /\b(campus|building|buildings|hall|library|castle|college|faculty|aerial|view|entrance|quad|quadrangle|courtyard|tower|auditorium|panorama|exterior|facade|façade|lecture|garden|gardens|square|street|residence|dormitory|students|graduation|chapel|museum|rectorate|gebäude|bibliothek)\b/i;
@@ -130,7 +135,7 @@ const WIKIMEDIA_IMAGE_HOSTS = new Set(["upload.wikimedia.org", "thumb.wikimedia.
  * title or description describes a place, so documents, artefacts and
  * screenshots filed under the university are never shown as campus photos.
  */
-function photosFrom(res: Json | null, subject: Photo["subject"], strict = false): Photo[] {
+export function photosFrom(res: Json | null, subject: Photo["subject"], strict = false): Photo[] {
   const pages = (res?.query as { pages?: Record<string, { title?: string; imageinfo?: Json[] }> } | undefined)?.pages;
   if (!pages) return [];
   const photos: Photo[] = [];
@@ -156,6 +161,7 @@ function photosFrom(res: Json | null, subject: Photo["subject"], strict = false)
       licence: meta.LicenseShortName?.value ? stripHtml(meta.LicenseShortName.value) : null,
       subject,
       caption: description ? description.slice(0, 140) : null,
+      file: page.title,
     });
   }
   return photos;

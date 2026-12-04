@@ -26,11 +26,11 @@ describe("Navbar", () => {
     expect(screen.getByRole("link", { name: "Discover" }).getAttribute("href")).toBe("/questionnaire");
     expect(screen.getByRole("link", { name: "Explore" }).getAttribute("href")).toBe("/explore");
     expect(screen.getByRole("link", { name: "My Journey" }).getAttribute("href")).toBe("/dashboard");
-    // Not built yet: visible but not links, so nothing pretends to work.
-    expect(screen.queryByRole("link", { name: /Ask/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ask" }).getAttribute("href")).toBe("/ask");
+    // Not built yet: visible but not a link, so nothing pretends to work.
     expect(screen.queryByRole("link", { name: /Opportunities/ })).toBeNull();
-    expect(screen.getByText("Ask").closest("[aria-disabled]")).toBeTruthy();
-    expect(screen.getAllByText("Soon")).toHaveLength(2);
+    expect(screen.getByText("Opportunities").closest("[aria-disabled]")).toBeTruthy();
+    expect(screen.getAllByText("Soon")).toHaveLength(1);
   });
 
   it("marks the current section", () => {

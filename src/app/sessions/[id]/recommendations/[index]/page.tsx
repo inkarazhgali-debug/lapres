@@ -2,7 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageCircle } from "lucide-react";
+
+import { askAboutUniversityPath } from "@/lib/explore";
 
 import { createClient } from "@/lib/supabase/server";
 import { recommendationResultSchema } from "@/lib/recommendation-stream";
@@ -156,6 +158,10 @@ export default async function RecommendationDetailPage({
                   <ExternalLink className="h-4 w-4" aria-hidden="true" />
                 </a>
               )}
+              <Link href={askAboutUniversityPath(recommendation.institution, recommendation.country)} className={linkButton}>
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Ask about this option
+              </Link>
             </div>
           </div>
         </header>

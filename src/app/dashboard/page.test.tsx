@@ -30,6 +30,38 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/saved-actions", () => ({ saveRecommendation: vi.fn(), removeSavedRecommendation: vi.fn() }));
 
+/** Photo lookups: KU Leuven has a photo; "Broken" fails; others have none. */
+const resolveCalls: string[] = [];
+vi.mock("@/lib/institutions/resolve", () => ({
+  resolveInstitution: async (institution: string) => {
+    resolveCalls.push(institution);
+    if (institution === "Broken University") throw new Error("network down");
+    if (institution !== "KU Leuven") return null;
+    return {
+      name: "Katholieke Universiteit Leuven",
+      image: {
+        src: "https://upload.wikimedia.org/leuven-library.jpg",
+        width: 1200,
+        height: 800,
+        pageUrl: "https://commons.wikimedia.org/wiki/File:Leuven-University-Library.jpg",
+        author: "Library Photographer",
+        licence: "CC BY-SA 4.0",
+        subject: "institution",
+        caption: null,
+      },
+    };
+  },
+}));
+
+function savedRow(institution: string, index: number) {
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  return {
+    ref: `session:${sessionId}:${index}`,
+    created_at: "2026-12-01T00:00:00Z",
+    snapshot: { sessionId, index, recommendation: { country: "Belgium", institution, program: "Programme", rationale: "r", annualCost: "x" } },
+  };
+}
+
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
     throw new Error(`REDIRECT:${path}`);
@@ -150,6 +182,34 @@ describe("DashboardPage", () => {
     expect(html).toContain("My List");
     expect(html).toContain("KU Leuven");
     expect(html).toContain('href="/sessions/11111111-1111-4111-8111-111111111111/recommendations/2"');
+  });
+
+  it("shows a saved university's own photo with its credit and licence", async () => {
+    savedResult = { data: [savedRow("KU Leuven", 0)], error: null };
+    const html = await renderDashboard();
+    expect(html).toContain("<img");
+    expect(html).toContain("Library Photographer");
+    expect(html).toContain("CC BY-SA 4.0");
+    expect(html).toContain('href="https://commons.wikimedia.org/wiki/File:Leuven-University-Library.jpg"');
+    expect(html).toContain(">University<"); // labelled as the university itself
+  });
+
+  it("shows the branded fallback, never a stand-in photo, when no photo is found or the lookup fails", async () => {
+    savedResult = { data: [savedRow("Unmatched College", 0), savedRow("Broken University", 1)], error: null };
+    const html = await renderDashboard();
+    expect(html).toContain("Unmatched College");
+    expect(html).toContain("Broken University");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("Wikimedia Commons");
+    expect(html).toContain("from-accentLight"); // the branded gradient fallback
+  });
+
+  it("caps photo lookups at six saved items but still lists them all", async () => {
+    resolveCalls.length = 0;
+    savedResult = { data: Array.from({ length: 8 }, (_, i) => savedRow(`University ${i}`, i)), error: null };
+    const html = await renderDashboard();
+    expect(resolveCalls).toHaveLength(6);
+    expect(html).toContain("University 7");
   });
 
   it("shows a gentle empty state when nothing is saved", async () => {

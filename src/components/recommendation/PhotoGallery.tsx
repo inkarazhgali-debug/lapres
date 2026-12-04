@@ -8,7 +8,16 @@ import Provenance from "@/components/recommendation/Provenance";
  * the location, never as the university. Renders nothing when there are no
  * photos, so no placeholder is ever shown as if it were the campus.
  */
-export default function PhotoGallery({ photos, name }: { photos: Photo[]; name: string }) {
+export default function PhotoGallery({
+  photos,
+  name,
+  locationLabel = "The surrounding area",
+}: {
+  photos: Photo[];
+  name: string;
+  /** Label for location photos, e.g. "The destination" on country pages. */
+  locationLabel?: string;
+}) {
   if (photos.length === 0) return null;
 
   return (
@@ -30,7 +39,7 @@ export default function PhotoGallery({ photos, name }: { photos: Photo[]; name: 
             />
             <div className="space-y-0.5 px-3 py-2 text-[11px] leading-snug text-ink/75">
               {photo.subject === "location" && (
-                <p className="font-semibold uppercase tracking-wider text-royal">The surrounding area</p>
+                <p className="font-semibold uppercase tracking-wider text-royal">{locationLabel}</p>
               )}
               {photo.caption && <p className="line-clamp-2 text-ink/85">{photo.caption}</p>}
               <p>

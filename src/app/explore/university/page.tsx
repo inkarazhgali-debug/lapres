@@ -2,9 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, MessageCircle } from "lucide-react";
 
-import { parseExploreQuery } from "@/lib/explore";
+import { askAboutUniversityPath, parseExploreQuery } from "@/lib/explore";
 import { resolveInstitution } from "@/lib/institutions/resolve";
 import Provenance, { type ProvenanceKind } from "@/components/recommendation/Provenance";
 import PhotoGallery from "@/components/recommendation/PhotoGallery";
@@ -86,12 +86,18 @@ export default async function ExploreUniversityPage({
               </p>
               <h1 className="mt-1 break-words font-serif text-3xl font-semibold text-ink">{record.name}</h1>
               {record.foundedYear && <p className="mt-1 text-sm text-ink/80">Founded {record.foundedYear}</p>}
-              {record.officialWebsite && (
-                <a href={record.officialWebsite} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-md border border-border bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accentLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2">
-                  Official website
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                </a>
-              )}
+              <div className="mt-4 flex flex-wrap gap-3">
+                {record.officialWebsite && (
+                  <a href={record.officialWebsite} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-md border border-border bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accentLight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2">
+                    Official website
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+                <Link href={askAboutUniversityPath(query.name, query.country)} className="inline-flex items-center gap-2 rounded-md bg-royal px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-royal/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-royal focus-visible:ring-offset-2">
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  Ask about this university
+                </Link>
+              </div>
             </div>
           </header>
 

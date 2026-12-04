@@ -1,8 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import PillSelector from "@/components/questionnaire/PillSelector"
+import CardImage from "@/components/media/CardImage"
+import type { DisciplineGroup } from "@/lib/data/disciplines"
+import type { Photo } from "@/lib/institutions/resolve"
 import {
   DISCOVERY_QUESTIONS,
   NOT_SURE,
@@ -27,6 +30,19 @@ interface DiscoveryHelperProps {
 export default function DiscoveryHelper({ selected, onChoose, onClose }: DiscoveryHelperProps) {
   const [answers, setAnswers] = useState<DiscoveryAnswers>({})
   const [showResults, setShowResults] = useState(false)
+  const [groupPhotos, setGroupPhotos] = useState<Partial<Record<DisciplineGroup, Photo>>>({})
+
+  // Illustrative field photos; the cards work fine without them.
+  useEffect(() => {
+    let active = true
+    fetch("/api/media/disciplines")
+      .then((r) => (r.ok ? r.json() : { groups: {} }))
+      .then((d: { groups?: Partial<Record<DisciplineGroup, Photo>> }) => active && setGroupPhotos(d.groups ?? {}))
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const suggestions = suggestDisciplines(answers)
   const answeredAnything = DISCOVERY_QUESTIONS.some((q) =>
@@ -106,10 +122,17 @@ export default function DiscoveryHelper({ selected, onChoose, onClose }: Discove
                     <li
                       key={discipline.name}
                       className={cn(
-                        "flex flex-col rounded-lg border bg-white p-4 shadow-sm",
+                        "flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm",
                         chosen ? "border-royal ring-1 ring-royal" : "border-border"
                       )}
                     >
+                      <CardImage
+                        photo={groupPhotos[discipline.group]}
+                        alt={groupPhotos[discipline.group]?.caption ?? discipline.group}
+                        label={groupPhotos[discipline.group] ? "Illustration" : undefined}
+                        className="[&_img]:h-24 [&>div]:h-16"
+                      />
+                      <div className="flex flex-1 flex-col p-4">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-royal">{discipline.group}</p>
                       <p className="mt-0.5 font-serif text-base font-semibold text-ink">{discipline.name}</p>
                       <p className="mt-1.5 flex-1 text-sm text-ink/85">{reason}</p>
@@ -129,6 +152,7 @@ export default function DiscoveryHelper({ selected, onChoose, onClose }: Discove
                       >
                         {chosen ? "Chosen" : `Explore ${discipline.name}`}
                       </button>
+                      </div>
                     </li>
                   )
                 })}

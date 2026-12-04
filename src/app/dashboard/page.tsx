@@ -8,7 +8,9 @@ import { createClient } from "@/lib/supabase/server";
 import { allAnswersSchema } from "@/lib/schemas";
 import { logSupabaseError } from "@/lib/log-supabase-error";
 import { recommendationSnapshotSchema } from "@/lib/saved-items";
-import MyListSection from "@/components/dashboard/MyListSection";
+import { resolveInstitution } from "@/lib/institutions/resolve";
+import MyListSection, { type MyListItem } from "@/components/dashboard/MyListSection";
+import JourneyProgress from "@/components/dashboard/JourneyProgress";
 
 import EmptyState from "@/components/dashboard/EmptyState";
 import ProfileSummary from "@/components/dashboard/ProfileSummary";
@@ -44,6 +46,46 @@ function displayNameOf(user: { email?: string; user_metadata?: Record<string, un
  *
  * Requirements: 10.1–10.6, 10.9
  */
+/** How many My List cards get a photo lookup (keeps first loads quick). */
+const MY_LIST_PHOTO_LIMIT = 6;
+
+/**
+ * Loads My List and, for the first few items, each university's own photo.
+ * Runs alongside the other dashboard queries. Photo lookups use the
+ * resolver's 4-second timeout and fall back to null on any failure; My List
+ * itself is optional, so a failure here never breaks the dashboard (for
+ * example before migration 003 is applied).
+ */
+async function loadMyList(
+  supabase: ReturnType<typeof createClient>,
+  userId: string
+): Promise<{ available: boolean; items: MyListItem[] }> {
+  const { data, error } = await supabase
+    .from("saved_items")
+    .select("ref, snapshot, created_at")
+    .eq("user_id", userId)
+    .eq("kind", "recommendation")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) {
+    logSupabaseError("dashboard.loadMyList", error);
+    return { available: false, items: [] };
+  }
+
+  const snapshots = (data ?? []).flatMap((row) => {
+    const parsed = recommendationSnapshotSchema.safeParse(row.snapshot);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const photos = await Promise.all(
+    snapshots.slice(0, MY_LIST_PHOTO_LIMIT).map(({ recommendation }) =>
+      resolveInstitution(recommendation.institution, recommendation.country)
+        .then((record) => record?.image ?? null)
+        .catch(() => null)
+    )
+  );
+  return { available: true, items: snapshots.map((s, i) => ({ ...s, photo: photos[i] ?? null })) };
+}
+
 export default async function DashboardPage() {
   const supabase = createClient();
 
@@ -54,7 +96,7 @@ export default async function DashboardPage() {
   // The middleware already guards this route; this is defence in depth.
   if (authError || !user) redirect("/auth");
 
-  const [profileResult, sessionsResult, savedResult] = await Promise.all([
+  const [profileResult, sessionsResult, myList, askedResult] = await Promise.all([
     supabase
       .from("profiles")
       .select("answers")
@@ -65,22 +107,11 @@ export default async function DashboardPage() {
       .select("id, created_at, narrative")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("saved_items")
-      .select("ref, snapshot, created_at")
-      .eq("user_id", user.id)
-      .eq("kind", "recommendation")
-      .order("created_at", { ascending: false })
-      .limit(50),
+    loadMyList(supabase, user.id),
+    // Only whether Ask was ever used; message contents are never stored.
+    supabase.from("assistant_usage").select("day").eq("user_id", user.id).limit(1),
   ]);
-
-  // My List is optional: if it can't load, the rest of the dashboard still
-  // renders (for example before migration 003 is applied).
-  if (savedResult.error) logSupabaseError("dashboard.loadMyList", savedResult.error);
-  const savedItems = (savedResult.data ?? []).flatMap((row) => {
-    const parsed = recommendationSnapshotSchema.safeParse(row.snapshot);
-    return parsed.success ? [parsed.data] : [];
-  });
+  const savedItems = myList.items;
 
   // The real cause is logged server-side (code and message only); users only
   // ever see the generic error boundary.
@@ -115,6 +146,13 @@ export default async function DashboardPage() {
         </h1>
       </header>
 
+      <JourneyProgress
+        hasAnswers={!!parsedAnswers?.success}
+        sessionCount={sessions.length}
+        savedCount={savedItems.length}
+        hasAsked={!askedResult.error && (askedResult.data?.length ?? 0) > 0}
+      />
+
       <section aria-labelledby="answers-heading" className="mb-12">
         <h2 id="answers-heading" className="mb-4 font-serif text-xl font-semibold text-ink">
           Your answers
@@ -146,7 +184,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <MyListSection items={savedItems} available={!savedResult.error} />
+      <MyListSection items={savedItems} available={myList.available} />
 
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading" className="mb-4 font-serif text-xl font-semibold text-ink">
