@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { AllAnswers } from "@/lib/schemas";
 import type { InstitutionRecord } from "@/lib/institutions/resolve";
+import { FUNDING_LABELS, ELIGIBILITY_LABELS, LEVEL_LABELS, TYPE_LABELS, type Opportunity } from "@/lib/data/opportunities";
 
 /** Must match daily_limit in supabase/migrations/004_assistant_usage.sql. */
 export const ASK_DAILY_LIMIT = 20;
@@ -30,6 +31,7 @@ export const askRequestSchema = z.object({
       university: z
         .object({ name: z.string().trim().min(1).max(120), country: z.string().trim().min(1).max(80) })
         .optional(),
+      opportunity: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(60).optional(),
     })
     .optional(),
 });
@@ -42,6 +44,8 @@ export interface AskContext {
   saved: { institution: string; program: string; country: string }[];
   latestRecommendations: { institution: string; program: string; country: string; rationale: string }[];
   university: { name: string; country: string; record: InstitutionRecord | null } | null;
+  /** A curated opportunity the student is asking about, from the catalogue. */
+  opportunity?: Opportunity | null;
 }
 
 function line(label: string, value: string | undefined | null) {
@@ -100,6 +104,25 @@ export function describeContext(ctx: AskContext): string {
       ].join("\n")
     );
   }
+  if (ctx.opportunity) {
+    const o = ctx.opportunity;
+    parts.push(
+      [
+        `Opportunity they are asking about: ${o.name} (id: ${o.slug})`,
+        `- Provider: ${o.provider}`,
+        `- Type: ${TYPE_LABELS[o.type]}`,
+        `- Official source (verified reachable on ${o.checkedAt}): ${o.officialUrl}`,
+        `- Summary (L'Après summary, NOT verified against the current cycle): ${o.summary}`,
+        `- Where: ${o.scope.join(", ")}; levels: ${o.levels.map((l) => LEVEL_LABELS[l]).join(", ")}; fields: ${o.fields.join(", ")}`,
+        `- Funding (summary, NOT verified): ${FUNDING_LABELS[o.funding]}`,
+        `- Eligibility (summary, NOT verified): ${ELIGIBILITY_LABELS[o.eligibility]}`,
+        o.cycle
+          ? `- Confirmed dates for the ${o.cycle} cycle: opens ${o.opensAt ?? "not announced"}, deadline ${o.deadline ?? "not announced"}`
+          : "- Application dates: NOT confirmed. Dates change each year; do not state any deadline.",
+        "- Specific application requirements: NOT available. Do not list any as fact.",
+      ].join("\n")
+    );
+  }
   return parts.length ? parts.join("\n\n") : "No saved context yet. The student may be just starting out.";
 }
 
@@ -121,6 +144,7 @@ Honesty:
 - Do not state specific tuition fees, admission requirements, grade cut-offs, language scores, deadlines or scholarship amounts as facts. Describe what is typical in general terms, say it varies, and suggest checking the university's official website.
 - Do not invent universities, programmes, statistics, rankings or links. Only mention an official website if it appears in the context below.
 - You are not a psychologist or a career test. Don't diagnose or label the student.
+- For opportunities (scholarships, internships, etc.): never invent requirements or deadlines, never guarantee eligibility, and never say the student will receive funding. If the information above is missing or unverified, say so plainly and direct them to the official page for final confirmation.
 - If the student seems distressed, respond with warmth and suggest talking to someone they trust or a school counsellor.
 
 Format:

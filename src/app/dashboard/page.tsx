@@ -7,7 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { allAnswersSchema } from "@/lib/schemas";
 import { logSupabaseError } from "@/lib/log-supabase-error";
-import { recommendationSnapshotSchema } from "@/lib/saved-items";
+import { opportunitySnapshotSchema, recommendationSnapshotSchema, type OpportunitySnapshot } from "@/lib/saved-items";
 import { resolveInstitution } from "@/lib/institutions/resolve";
 import MyListSection, { type MyListItem } from "@/components/dashboard/MyListSection";
 import JourneyProgress from "@/components/dashboard/JourneyProgress";
@@ -59,20 +59,27 @@ const MY_LIST_PHOTO_LIMIT = 6;
 async function loadMyList(
   supabase: ReturnType<typeof createClient>,
   userId: string
-): Promise<{ available: boolean; items: MyListItem[] }> {
+): Promise<{ available: boolean; items: MyListItem[]; opportunities: OpportunitySnapshot[] }> {
   const { data, error } = await supabase
     .from("saved_items")
-    .select("ref, snapshot, created_at")
+    .select("kind, ref, snapshot, created_at")
     .eq("user_id", userId)
-    .eq("kind", "recommendation")
+    .in("kind", ["recommendation", "opportunity"])
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) {
     logSupabaseError("dashboard.loadMyList", error);
-    return { available: false, items: [] };
+    return { available: false, items: [], opportunities: [] };
   }
 
-  const snapshots = (data ?? []).flatMap((row) => {
+  const rows = data ?? [];
+  const opportunities = rows.flatMap((row) => {
+    if (row.kind !== "opportunity") return [];
+    const parsed = opportunitySnapshotSchema.safeParse(row.snapshot);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const snapshots = rows.flatMap((row) => {
+    if (row.kind && row.kind !== "recommendation") return [];
     const parsed = recommendationSnapshotSchema.safeParse(row.snapshot);
     return parsed.success ? [parsed.data] : [];
   });
@@ -83,7 +90,7 @@ async function loadMyList(
         .catch(() => null)
     )
   );
-  return { available: true, items: snapshots.map((s, i) => ({ ...s, photo: photos[i] ?? null })) };
+  return { available: true, items: snapshots.map((s, i) => ({ ...s, photo: photos[i] ?? null })), opportunities };
 }
 
 export default async function DashboardPage() {
@@ -184,7 +191,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <MyListSection items={savedItems} available={myList.available} />
+      <MyListSection items={savedItems} opportunities={myList.opportunities} available={myList.available} />
 
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading" className="mb-4 font-serif text-xl font-semibold text-ink">

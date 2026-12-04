@@ -27,6 +27,26 @@ export function parseIndex(value: string): number | null {
   return n < MAX_RECOMMENDATIONS ? n : null;
 }
 
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function opportunityRef(slug: string): string {
+  return `opportunity:${slug}`;
+}
+
+/** Parses "opportunity:<slug>"; null for anything else. */
+export function parseOpportunityRef(ref: string): string | null {
+  const m = /^opportunity:([a-z0-9-]{1,60})$/.exec(ref);
+  return m && SLUG_RE.test(m[1]) ? m[1] : null;
+}
+
+/** What a saved opportunity stores; the catalogue stays the source of truth. */
+export const opportunitySnapshotSchema = z.object({
+  slug: z.string().regex(SLUG_RE).max(60),
+  name: z.string().min(1),
+  provider: z.string().min(1),
+});
+export type OpportunitySnapshot = z.infer<typeof opportunitySnapshotSchema>;
+
 export function recommendationPath(sessionId: string, index: number): string {
   return `/sessions/${sessionId}/recommendations/${index}`;
 }

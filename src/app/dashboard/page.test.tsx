@@ -14,7 +14,7 @@ function query(table: string) {
   const result = () =>
     table === "profiles" ? profileResult : table === "sessions" ? sessionsResult : savedResult;
   const builder: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "order", "limit"]) builder[m] = () => builder;
+  for (const m of ["select", "eq", "in", "order", "limit"]) builder[m] = () => builder;
   builder.maybeSingle = async () => result();
   builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
     Promise.resolve(result()).then(resolve, reject);

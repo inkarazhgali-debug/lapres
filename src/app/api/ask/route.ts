@@ -5,6 +5,7 @@ import { selectRecommendationModel } from "@/lib/ai-provider";
 import { startVerifiedStream } from "@/lib/ai-stream";
 import { ASK_DAILY_LIMIT, askRequestSchema, buildAskSystemPrompt, trimHistory, type AskContext } from "@/lib/ask";
 import { COUNTRIES } from "@/lib/data/countries";
+import { getOpportunity } from "@/lib/data/opportunities";
 import { resolveInstitution } from "@/lib/institutions/resolve";
 import { logSupabaseError } from "@/lib/log-supabase-error";
 import { recommendationResultSchema } from "@/lib/recommendation-stream";
@@ -67,7 +68,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   const remainingHeader = { "X-Ask-Remaining": String(usage.remaining) };
 
-  const context = await loadContext(supabase, user.id, parsed.data.context?.university);
+  const context = await loadContext(supabase, user.id, parsed.data.context?.university, parsed.data.context?.opportunity);
   const where = { provider: selected.provider, model: selected.modelId };
 
   try {
@@ -107,7 +108,8 @@ type Supabase = ReturnType<typeof createClient>;
 async function loadContext(
   supabase: Supabase,
   userId: string,
-  university: { name: string; country: string } | undefined
+  university: { name: string; country: string } | undefined,
+  opportunitySlug?: string
 ): Promise<AskContext> {
   const exploring = university && COUNTRY_SET.has(university.country) ? university : undefined;
 
@@ -147,5 +149,7 @@ async function loadContext(
       ? recs.data.slice(0, 5).map((r) => ({ institution: r.institution, program: r.program, country: r.country, rationale: r.rationale }))
       : [],
     university: exploring ? { ...exploring, record } : null,
+    // From the curated catalogue only; unknown slugs are ignored.
+    opportunity: opportunitySlug ? getOpportunity(opportunitySlug) ?? null : null,
   };
 }

@@ -118,6 +118,23 @@ describe("POST /api/ask", () => {
     expect(system).toContain("Official website: https://www.kuleuven.be/");
   });
 
+  it("loads opportunity context from the catalogue, marking unverified facts", async () => {
+    await post({ ...HELLO, context: { opportunity: "chevening-scholarships" } });
+    const { system } = mockStreamText.mock.calls[0][0] as { system: string };
+    expect(system).toContain("Opportunity they are asking about: Chevening Scholarships (id: chevening-scholarships)");
+    expect(system).toContain("Official source (verified reachable on 2026-12-04): https://www.chevening.org/scholarships/");
+    expect(system).toContain("Funding (summary, NOT verified)");
+    expect(system).toContain("Application dates: NOT confirmed");
+    expect(system).toContain("never guarantee eligibility");
+    expect(rpcCalls).toEqual(["consume_assistant_message"]); // daily limit still applies
+  });
+
+  it("ignores unknown opportunity slugs", async () => {
+    await post({ ...HELLO, context: { opportunity: "made-up-grant" } });
+    const { system } = mockStreamText.mock.calls[0][0] as { system: string };
+    expect(system).not.toContain("Opportunity they are asking about");
+  });
+
   it("ignores a university in an unknown country", async () => {
     await post({ ...HELLO, context: { university: { name: "X", country: "Atlantis" } } });
     expect(resolveCalls).toEqual([]);

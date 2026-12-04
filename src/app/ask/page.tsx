@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import AskChat from "@/components/ask/AskChat";
 import { ASK_DAILY_LIMIT, utcDay } from "@/lib/ask";
+import { getOpportunity } from "@/lib/data/opportunities";
 import { parseExploreQuery } from "@/lib/explore";
 import { logSupabaseError } from "@/lib/log-supabase-error";
 import { createClient } from "@/lib/supabase/server";
@@ -16,6 +17,13 @@ const GENERAL_STARTERS = [
   "Can you explain my recommendations in simple terms?",
   "What's the difference between Bioinformatics and Computational Biology?",
   "How can I compare universities in different countries?",
+];
+
+const OPPORTUNITY_STARTERS = [
+  "Could I be eligible for this, and how can I check?",
+  "What should I prepare before applying?",
+  "Does this support international students?",
+  "What should I look for on the official application page?",
 ];
 
 function universityStarters(name: string) {
@@ -35,7 +43,7 @@ function universityStarters(name: string) {
 export default async function AskPage({
   searchParams,
 }: {
-  searchParams: { university?: string | string[]; country?: string | string[] };
+  searchParams: { university?: string | string[]; country?: string | string[]; opportunity?: string | string[] };
 }) {
   const supabase = createClient();
   const {
@@ -54,6 +62,7 @@ export default async function AskPage({
   const remaining = usageError ? null : Math.max(0, ASK_DAILY_LIMIT - (usage?.messages ?? 0));
 
   const query = parseExploreQuery({ name: searchParams.university, country: searchParams.country });
+  const opportunity = typeof searchParams.opportunity === "string" ? getOpportunity(searchParams.opportunity) : undefined;
 
   return (
     <main className="relative z-10 mx-auto w-full max-w-3xl px-4 py-8">
@@ -62,13 +71,18 @@ export default async function AskPage({
         <h1 className="font-serif text-3xl font-semibold text-ink">Think it through, together</h1>
         <p className="mx-auto mt-2 max-w-xl text-sm text-ink/80">
           A patient guide for questions about what to study, where, and what comes next.
-          {query ? ` We'll keep ${query.name} in mind.` : " It knows your answers and saved options, so you don't have to repeat yourself."}
+          {opportunity
+            ? ` We'll keep ${opportunity.name} in mind.`
+            : query
+              ? ` We'll keep ${query.name} in mind.`
+              : " It knows your answers and saved options, so you don't have to repeat yourself."}
         </p>
       </header>
       <AskChat
         initialRemaining={remaining}
-        university={query ? { name: query.name, country: query.country } : null}
-        starters={query ? universityStarters(query.name) : GENERAL_STARTERS}
+        university={!opportunity && query ? { name: query.name, country: query.country } : null}
+        opportunity={opportunity ? { slug: opportunity.slug, name: opportunity.name } : null}
+        starters={opportunity ? OPPORTUNITY_STARTERS : query ? universityStarters(query.name) : GENERAL_STARTERS}
       />
     </main>
   );

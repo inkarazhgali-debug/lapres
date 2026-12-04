@@ -5,9 +5,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logSupabaseError } from "@/lib/log-supabase-error";
 import { recommendationResultSchema } from "@/lib/recommendation-stream";
+import { getOpportunity } from "@/lib/data/opportunities";
 import {
   MAX_RECOMMENDATIONS,
   UUID_RE,
+  opportunityRef,
   parseRecommendationRef,
   recommendationPath,
   recommendationRef,
@@ -75,6 +77,65 @@ export async function saveRecommendation(sessionId: string, index: number): Prom
   revalidatePath("/dashboard");
   revalidatePath(recommendationPath(id, index));
   return { saved: true, error: null };
+}
+
+/**
+ * Saves a catalogue opportunity to My List (kind 'opportunity', ref
+ * "opportunity:<slug>"). Only the slug comes from the browser; the snapshot
+ * is built from the curated catalogue.
+ */
+export async function saveOpportunity(slug: string): Promise<SaveResult> {
+  const opportunity = typeof slug === "string" ? getOpportunity(slug) : undefined;
+  if (!opportunity) return { saved: false, error: GENERIC };
+
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) return { saved: false, error: "Please sign in to save opportunities." };
+
+  const { error } = await supabase.from("saved_items").insert({
+    user_id: user.id,
+    kind: "opportunity",
+    ref: opportunityRef(opportunity.slug),
+    title: opportunity.name.slice(0, 300),
+    snapshot: { slug: opportunity.slug, name: opportunity.name, provider: opportunity.provider },
+  });
+  if (error && error.code !== "23505") {
+    logSupabaseError("myList.saveOpportunity", error);
+    return { saved: false, error: GENERIC };
+  }
+  revalidatePath("/dashboard");
+  revalidatePath(`/opportunities/${opportunity.slug}`);
+  return { saved: true, error: null };
+}
+
+/** Removes one saved opportunity belonging to the signed-in user. */
+export async function removeSavedOpportunity(slug: string): Promise<SaveResult> {
+  const opportunity = typeof slug === "string" ? getOpportunity(slug) : undefined;
+  if (!opportunity) return { saved: true, error: GENERIC };
+
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !user) return { saved: true, error: "Please sign in again to change My List." };
+
+  const { error } = await supabase
+    .from("saved_items")
+    .delete()
+    .eq("user_id", user.id)
+    .eq("kind", "opportunity")
+    .eq("ref", opportunityRef(opportunity.slug));
+  if (error) {
+    logSupabaseError("myList.removeOpportunity", error);
+    return { saved: true, error: GENERIC };
+  }
+  revalidatePath("/dashboard");
+  revalidatePath(`/opportunities/${opportunity.slug}`);
+  return { saved: false, error: null };
 }
 
 /** Removes one saved recommendation belonging to the signed-in user. */

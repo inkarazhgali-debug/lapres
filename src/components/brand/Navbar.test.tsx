@@ -21,16 +21,14 @@ afterEach(() => {
 });
 
 describe("Navbar", () => {
-  it("links the sections that work and marks unfinished ones as coming soon", async () => {
+  it("links every section", async () => {
     render(<Navbar />);
     expect(screen.getByRole("link", { name: "Discover" }).getAttribute("href")).toBe("/questionnaire");
     expect(screen.getByRole("link", { name: "Explore" }).getAttribute("href")).toBe("/explore");
     expect(screen.getByRole("link", { name: "My Journey" }).getAttribute("href")).toBe("/dashboard");
     expect(screen.getByRole("link", { name: "Ask" }).getAttribute("href")).toBe("/ask");
-    // Not built yet: visible but not a link, so nothing pretends to work.
-    expect(screen.queryByRole("link", { name: /Opportunities/ })).toBeNull();
-    expect(screen.getByText("Opportunities").closest("[aria-disabled]")).toBeTruthy();
-    expect(screen.getAllByText("Soon")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Opportunities" }).getAttribute("href")).toBe("/opportunities");
+    expect(screen.queryByText("Soon")).toBeNull();
   });
 
   it("marks the current section", () => {

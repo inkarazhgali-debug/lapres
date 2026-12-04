@@ -15,6 +15,8 @@ interface AskChatProps {
   /** Messages left today, or null if usage couldn't be read. */
   initialRemaining: number | null;
   university: { name: string; country: string } | null;
+  /** A catalogue opportunity being asked about (context is loaded server-side). */
+  opportunity?: { slug: string; name: string } | null;
   starters: string[];
 }
 
@@ -31,7 +33,7 @@ const ERRORS: Record<string, ChatError> = {
 };
 
 /** The Ask conversation. Messages live only in this page; nothing is stored. */
-export default function AskChat({ initialRemaining, university, starters }: AskChatProps) {
+export default function AskChat({ initialRemaining, university, opportunity = null, starters }: AskChatProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -59,7 +61,12 @@ export default function AskChat({ initialRemaining, university, starters }: AskC
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history, ...(university && { context: { university } }) }),
+        body: JSON.stringify({
+          messages: history,
+          ...((university || opportunity) && {
+            context: { ...(university && { university }), ...(opportunity && { opportunity: opportunity.slug }) },
+          }),
+        }),
         signal: controller.signal,
       });
 
@@ -139,7 +146,7 @@ export default function AskChat({ initialRemaining, university, starters }: AskC
               <FleurMark size={48} />
             </div>
             <h2 className="font-serif text-2xl font-semibold text-ink">
-              {university ? `Curious about ${university.name}?` : "What's on your mind?"}
+              {opportunity ? `Questions about ${opportunity.name}?` : university ? `Curious about ${university.name}?` : "What's on your mind?"}
             </h2>
             <p className="mx-auto mt-2 max-w-lg text-sm text-ink/80">
               Ask anything about subjects, universities, countries or your next steps. There are no silly questions, and you don&apos;t need to have it all worked out.

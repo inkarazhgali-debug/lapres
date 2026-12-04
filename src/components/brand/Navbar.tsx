@@ -17,11 +17,7 @@ export const NAV_ITEMS: { label: string; href: string | null; match?: string[]; 
   { label: "Discover", href: "/questionnaire", match: ["/questionnaire", "/results"] },
   { label: "Explore", href: "/explore", match: ["/explore"] },
   { label: "Ask", href: "/ask", match: ["/ask"] },
-  {
-    label: "Opportunities",
-    href: null,
-    soon: "Coming soon: internships, scholarships and graduate opportunities",
-  },
+  { label: "Opportunities", href: "/opportunities", match: ["/opportunities"] },
   { label: "My Journey", href: "/dashboard", match: ["/dashboard", "/sessions"] },
 ];
 

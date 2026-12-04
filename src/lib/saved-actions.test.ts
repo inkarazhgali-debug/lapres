@@ -117,6 +117,47 @@ describe("saveRecommendation", () => {
   });
 });
 
+describe("opportunity saving", () => {
+  it("saves a catalogue opportunity with kind 'opportunity' and a server-built snapshot", async () => {
+    const { saveOpportunity } = await import("./saved-actions");
+    await expect(saveOpportunity("chevening-scholarships")).resolves.toEqual({ saved: true, error: null });
+    expect(inserts).toEqual([
+      {
+        user_id: "user-1",
+        kind: "opportunity",
+        ref: "opportunity:chevening-scholarships",
+        title: "Chevening Scholarships",
+        snapshot: { slug: "chevening-scholarships", name: "Chevening Scholarships", provider: "UK Foreign, Commonwealth & Development Office" },
+      },
+    ]);
+  });
+
+  it("asks signed-out visitors to sign in and stores nothing", async () => {
+    user = null;
+    const { saveOpportunity } = await import("./saved-actions");
+    expect(await saveOpportunity("chevening-scholarships")).toEqual({ saved: false, error: "Please sign in to save opportunities." });
+    expect(inserts).toEqual([]);
+  });
+
+  it("refuses slugs that aren't in the catalogue", async () => {
+    const { saveOpportunity, removeSavedOpportunity } = await import("./saved-actions");
+    expect((await saveOpportunity("made-up-scholarship")).saved).toBe(false);
+    expect((await removeSavedOpportunity("made-up-scholarship")).error).not.toBeNull();
+    expect(inserts).toEqual([]);
+    expect(deletes).toEqual([]);
+  });
+
+  it("removes only the signed-in user's own saved opportunity", async () => {
+    const { removeSavedOpportunity } = await import("./saved-actions");
+    await expect(removeSavedOpportunity("hult-prize")).resolves.toEqual({ saved: false, error: null });
+    expect(filters).toEqual([
+      ["saved_items", "user_id", "user-1"],
+      ["saved_items", "kind", "opportunity"],
+      ["saved_items", "ref", "opportunity:hult-prize"],
+    ]);
+  });
+});
+
 describe("removeSavedRecommendation", () => {
   it("deletes only the signed-in user's matching item", async () => {
     const { removeSavedRecommendation } = await import("./saved-actions");

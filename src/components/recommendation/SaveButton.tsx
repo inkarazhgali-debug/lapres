@@ -3,21 +3,27 @@
 import { useState, useTransition } from "react";
 import { Bookmark, BookmarkCheck } from "lucide-react";
 
-import { removeSavedRecommendation, saveRecommendation } from "@/lib/saved-actions";
+import {
+  removeSavedOpportunity,
+  removeSavedRecommendation,
+  saveOpportunity,
+  saveRecommendation,
+} from "@/lib/saved-actions";
 import { recommendationRef } from "@/lib/saved-items";
 import { cn } from "@/lib/utils";
 
-interface SaveButtonProps {
-  sessionId: string;
-  index: number;
+type Target = { sessionId: string; index: number; opportunitySlug?: never } | { opportunitySlug: string; sessionId?: never; index?: never };
+
+type SaveButtonProps = Target & {
   initiallySaved: boolean;
   /** False when My List can't be reached (e.g. storage not set up yet). */
   available?: boolean;
   compact?: boolean;
-}
+};
 
 /** Save to My List / Saved toggle. The server decides what is stored. */
-export default function SaveButton({ sessionId, index, initiallySaved, available = true, compact = false }: SaveButtonProps) {
+export default function SaveButton(props: SaveButtonProps) {
+  const { initiallySaved, available = true, compact = false } = props;
   const [saved, setSaved] = useState(initiallySaved);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -33,9 +39,14 @@ export default function SaveButton({ sessionId, index, initiallySaved, available
   function toggle() {
     setError(null);
     startTransition(async () => {
-      const result = saved
-        ? await removeSavedRecommendation(recommendationRef(sessionId, index))
-        : await saveRecommendation(sessionId, index);
+      const result =
+        props.opportunitySlug !== undefined
+          ? saved
+            ? await removeSavedOpportunity(props.opportunitySlug)
+            : await saveOpportunity(props.opportunitySlug)
+          : saved
+            ? await removeSavedRecommendation(recommendationRef(props.sessionId!, props.index!))
+            : await saveRecommendation(props.sessionId!, props.index!);
       setSaved(result.saved);
       if (result.error) setError(result.error);
     });
