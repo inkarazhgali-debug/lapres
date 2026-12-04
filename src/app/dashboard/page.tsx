@@ -94,7 +94,7 @@ export default async function DashboardPage() {
           Your dashboard
         </p>
         <h1 className="break-words font-serif text-3xl font-semibold text-ink">
-          Bonjour, {displayNameOf(user)}
+          Welcome, {displayNameOf(user)}
         </h1>
       </header>
 

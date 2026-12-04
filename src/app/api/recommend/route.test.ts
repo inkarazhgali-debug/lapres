@@ -85,12 +85,87 @@ describe("POST /api/recommend", () => {
       body: JSON.stringify(VALID_ANSWERS),
     });
 
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(req);
     expect(res.status).toBe(502);
     await expect(res.json()).resolves.toEqual({
       error: "recommendation service unavailable",
+      reason: "not_configured",
     });
     expect(mockStreamText).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith("[recommend] OPENAI_API_KEY is not set for this deployment");
+    spy.mockRestore();
+  });
+
+  it("logs and reports an OpenAI auth failure without leaking the key", async () => {
+    // Shape of the AI SDK's APICallError for an OpenAI 401.
+    const apiError = Object.assign(new Error("Incorrect API key provided: sk-proj-abc123SECRETxyz."), {
+      name: "AI_APICallError",
+      statusCode: 401,
+      data: { error: { message: "Incorrect API key provided: sk-proj-abc123SECRETxyz.", type: "invalid_request_error", code: "invalid_api_key" } },
+    });
+    mockStreamText.mockReturnValue({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "start" });
+          controller.enqueue({ type: "error", error: apiError });
+          controller.close();
+        },
+      }),
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { POST } = await import("./route");
+    const res = await POST(
+      new Request("http://localhost/api/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(VALID_ANSWERS),
+      })
+    );
+
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toEqual({
+      error: "recommendation service unavailable",
+      reason: "upstream_auth",
+    });
+    expect(spy).toHaveBeenCalledWith(
+      "[recommend] generation failed",
+      expect.objectContaining({ reason: "upstream_auth", statusCode: 401, code: "invalid_api_key" })
+    );
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).not.toContain("SECRET");
+    expect(logged).not.toContain("sk-test-server-only");
+    expect(logged).not.toContain(VALID_ANSWERS.dreamJob || "\u0000");
+    spy.mockRestore();
+  });
+
+  it("reports exhausted OpenAI quota as upstream_quota", async () => {
+    const quota = Object.assign(new Error("You exceeded your current quota"), {
+      name: "AI_APICallError",
+      statusCode: 429,
+      data: { error: { message: "You exceeded your current quota", type: "insufficient_quota", code: "insufficient_quota" } },
+    });
+    // The AI SDK wraps the last attempt in a RetryError after retries.
+    mockStreamText.mockReturnValue({
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue({ type: "error", error: Object.assign(new Error("Failed after 3 attempts"), { name: "AI_RetryError", lastError: quota }) });
+          controller.close();
+        },
+      }),
+    });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { POST } = await import("./route");
+    const res = await POST(
+      new Request("http://localhost/api/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(VALID_ANSWERS),
+      })
+    );
+    await expect(res.json()).resolves.toMatchObject({ reason: "upstream_quota" });
+    spy.mockRestore();
   });
 
   it("returns 502 when streamText fails or emits an upstream error", async () => {
@@ -113,11 +188,14 @@ describe("POST /api/recommend", () => {
       body: JSON.stringify(VALID_ANSWERS),
     });
 
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await POST(req);
     expect(res.status).toBe(502);
     await expect(res.json()).resolves.toEqual({
       error: "recommendation service unavailable",
+      reason: "upstream_error",
     });
+    spy.mockRestore();
   });
 
   it("calls gpt-4o with maxOutputTokens 1200 and streams response for valid answers", async () => {

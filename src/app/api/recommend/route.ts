@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 
 import { buildPrompt } from "@/lib/prompt";
 import { allAnswersSchema } from "@/lib/schemas";
+import { describeUpstreamError, type UpstreamReason } from "@/lib/upstream-error";
 
 type StreamPart = TextStreamPart<ToolSet>;
 
@@ -97,10 +98,8 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (!process.env.OPENAI_API_KEY) {
-    return NextResponse.json(
-      { error: "recommendation service unavailable" },
-      { status: 502 }
-    );
+    console.error("[recommend] OPENAI_API_KEY is not set for this deployment");
+    return unavailable("not_configured");
   }
 
   try {
@@ -115,12 +114,27 @@ export async function POST(request: Request): Promise<Response> {
     const verifiedStream = await startVerifiedStream(result.stream);
 
     return createUIMessageStreamResponse({
-      stream: toUIMessageStream({ stream: verifiedStream }),
+      stream: toUIMessageStream({
+        stream: verifiedStream,
+        // Errors after the first token can't change the HTTP status; log
+        // them and send the browser a fixed message.
+        onError: (error) => {
+          console.error("[recommend] stream failed after start", describeUpstreamError(error));
+          return "recommendation stream interrupted";
+        },
+      }),
     });
-  } catch {
-    return NextResponse.json(
-      { error: "recommendation service unavailable" },
-      { status: 502 }
-    );
+  } catch (error) {
+    const info = describeUpstreamError(error);
+    console.error("[recommend] generation failed", info);
+    return unavailable(info.reason);
   }
+}
+
+/** 502 with a fixed message plus a short, secret-free reason code. */
+function unavailable(reason: UpstreamReason) {
+  return NextResponse.json(
+    { error: "recommendation service unavailable", reason },
+    { status: 502 }
+  );
 }

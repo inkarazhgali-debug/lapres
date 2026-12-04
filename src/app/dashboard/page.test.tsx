@@ -62,7 +62,8 @@ afterEach(() => vi.restoreAllMocks());
 describe("DashboardPage", () => {
   it("renders for a Google OAuth user with no profile row yet", async () => {
     const html = await renderDashboard();
-    expect(html).toContain("Bonjour, Ada Lovelace");
+    expect(html).toContain("Welcome, Ada Lovelace");
+    expect(html).not.toContain("Bonjour");
     expect(html).toContain("Begin your assessment");
     expect(html).toContain("No sessions yet");
     expect(errorSpy).not.toHaveBeenCalled();
@@ -77,7 +78,7 @@ describe("DashboardPage", () => {
   it("falls back to the email when OAuth metadata has no name", async () => {
     user = { ...googleUser, user_metadata: {} };
     const html = await renderDashboard();
-    expect(html).toContain("Bonjour, ada@example.com");
+    expect(html).toContain("Welcome, ada@example.com");
   });
 
   it("logs the profile query error server-side and throws a generic error", async () => {

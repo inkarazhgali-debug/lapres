@@ -21,6 +21,29 @@ export type StreamErrorKind =
 export interface StreamError {
   kind: StreamErrorKind;
   message: string;
+  /** Short diagnostic code from the server (e.g. "upstream_quota"), if any. */
+  reason?: string;
+}
+
+/** Reads the server's secret-free reason code from an error response. */
+async function readReason(response: Response): Promise<string | undefined> {
+  try {
+    const body = (await response.json()) as { reason?: unknown };
+    return typeof body.reason === "string" && /^[a-z_]{1,40}$/.test(body.reason)
+      ? body.reason
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function unavailableWith(reason: string | undefined): StreamError {
+  if (!reason) return ERRORS.unavailable;
+  const hint =
+    reason === "upstream_rate_limit" || reason === "upstream_timeout"
+      ? "The service is busy. Please wait a moment and try again."
+      : ERRORS.unavailable.message;
+  return { ...ERRORS.unavailable, message: `${hint} (Error code: ${reason})`, reason };
 }
 
 const ERRORS: Record<StreamErrorKind, StreamError> = {
@@ -94,7 +117,7 @@ export function useRecommendationStream() {
               ? ERRORS["invalid-answers"]
               : response.status === 401
                 ? ERRORS.unauthorized
-                : ERRORS.unavailable
+                : unavailableWith(await readReason(response))
           );
           setStatus("error");
           return null;
