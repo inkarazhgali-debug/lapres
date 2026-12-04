@@ -40,7 +40,7 @@ export function buildFieldGuidance(fieldOfStudy: string): string {
 }
 
 /**
- * Builds the structured counseling prompt sent to GPT-4o from a student's
+ * Builds the structured counseling prompt sent to the model from a student's
  * completed questionnaire answers.
  */
 export function buildPrompt(answers: AllAnswers): string {

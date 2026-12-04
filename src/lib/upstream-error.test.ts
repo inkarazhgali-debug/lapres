@@ -45,6 +45,10 @@ describe("describeUpstreamError", () => {
 });
 
 describe("redactSecrets", () => {
+  it("removes Groq keys", () => {
+    expect(redactSecrets("Invalid API Key: gsk_AbCdEf123456")).toBe("Invalid API Key: gsk_[redacted]");
+  });
+
   it("removes API keys and bearer tokens and caps the length", () => {
     const out = redactSecrets(
       "Incorrect API key provided: sk-proj-AbC123****wxyz. Authorization: Bearer eyJhbGciOi.payload.sig " + "x".repeat(500)

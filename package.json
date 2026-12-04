@@ -9,7 +9,7 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.122",
+    "@ai-sdk/groq": "4.0.91",
     "@base-ui/react": "^1.9.0",
     "@hookform/resolvers": "^7.0.9",
     "@radix-ui/react-label": "^2.1.17",

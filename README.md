@@ -2,13 +2,14 @@
 
 L'Après helps graduating students decide where to study abroad. A short
 four-step self-assessment (background, interests, budget and languages,
-preferred regions) is sent to GPT-4o, which streams back a short personalised
+preferred regions) is sent to Groq (`openai/gpt-oss-120b`, an open-weight
+model hosted by Groq), which streams back a short personalised
 narrative and three to five university and programme recommendations. Every
 run is saved privately to the student's account, so they can revisit past
 sessions, refine their answers, and export any session as JSON.
 
 **Stack:** Next.js 14 (App Router, TypeScript), Tailwind CSS 3, Supabase
-(Auth + Postgres with Row Level Security), Vercel AI SDK with OpenAI GPT-4o,
+(Auth + Postgres with Row Level Security), Vercel AI SDK with Groq,
 Zustand, React Hook Form + Zod, Vitest + fast-check.
 
 ## How it works
@@ -24,7 +25,7 @@ Zustand, React Hook Form + Zod, Vitest + fast-check.
 All pages except `/auth` require a signed-in user (enforced in
 `src/middleware.ts`), and `POST /api/recommend` returns `401` without a
 session. Each user can only read and write their own rows (Postgres RLS).
-The OpenAI key is only read on the server.
+The Groq key is only read on the server.
 
 ## Local development
 
@@ -32,7 +33,11 @@ The OpenAI key is only read on the server.
 
 - Node.js 18.17 or newer and npm
 - A Supabase project (free tier is fine): https://supabase.com
-- An OpenAI API key with access to `gpt-4o`
+- A Groq API key (https://console.groq.com/keys). The free plan works within
+  its rate limits (for `openai/gpt-oss-120b`: 30 requests/min, 1K/day,
+  8K tokens/min, 200K tokens/day at the time of writing; check your
+  organisation's Limits page, as Groq may change them). Groq is the only
+  recommendation provider; no OpenAI key is used.
 
 ### 2. Install
 
@@ -100,7 +105,7 @@ cp .env.local.example .env.local
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase client (browser and server) | yes (public) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase client; access is limited by RLS | yes (public) |
-| `OPENAI_API_KEY` | `src/app/api/recommend/route.ts` only | **no** |
+| `GROQ_API_KEY` | `src/lib/ai-provider.ts` (server only); required for recommendations | **no** |
 | `SUPABASE_SERVICE_ROLE_KEY` | Not used. Leave unset: it bypasses RLS and the app doesn't need it | **no** |
 | `NEXT_PUBLIC_SITE_URL` (optional) | Absolute Open Graph image URL | yes |
 
@@ -126,7 +131,7 @@ npm run build        # production build (downloads Google Fonts; needs network)
 
 The test suite covers the recommendation route handler, prompt construction
 (Property 10), JSON export (Property 12), and redirect/error-message safety.
-It does not connect to Supabase or OpenAI.
+It does not connect to Supabase or Groq.
 
 ## Deployment (Vercel)
 
@@ -145,7 +150,7 @@ It does not connect to Supabase or OpenAI.
    preset needs no changes.
 3. **Set environment variables** in **Project → Settings → Environment Variables**:
    `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and
-   `OPENAI_API_KEY`. Do not add `SUPABASE_SERVICE_ROLE_KEY`; the app doesn't
+   `GROQ_API_KEY`. Do not add `SUPABASE_SERVICE_ROLE_KEY`; the app doesn't
    use it. Redeploy after adding variables, because `NEXT_PUBLIC_` values are
    baked in at build time.
 4. **Update redirect URLs** for the production domain:
@@ -164,8 +169,11 @@ It does not connect to Supabase or OpenAI.
 
 - **Every page shows an error:** the Supabase environment variables are
   missing or wrong.
-- **"The recommendation service is unavailable":** `OPENAI_API_KEY` is missing
-  or invalid, or OpenAI is unreachable.
+- **"The recommendation service is unavailable (Error code: …)":** search the
+  Vercel logs for `[recommend]`. `not_configured`: no `GROQ_API_KEY` in this
+  environment (redeploy after adding it). `upstream_auth`: the key is invalid.
+  `upstream_rate_limit`: Groq's per-minute limit; wait a minute.
+  `upstream_quota`: Groq's daily free-tier limit is used up.
 - **Sign-up says "check your email" but no email arrives:** check the Supabase
   Auth logs and email rate limits, or disable "Confirm email" for testing.
 - **Google sign-in returns to `/auth` with an error:** the redirect URLs in

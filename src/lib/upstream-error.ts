@@ -31,6 +31,7 @@ const MAX_MESSAGE = 300;
 export function redactSecrets(text: string): string {
   return text
     .replace(/\bsk-[A-Za-z0-9_\-*.]{3,}/g, "sk-[redacted]")
+    .replace(/\bgsk_[A-Za-z0-9_\-*.]{3,}/g, "gsk_[redacted]")
     .replace(/\bBearer\s+[A-Za-z0-9_\-.]+/gi, "Bearer [redacted]")
     .slice(0, MAX_MESSAGE);
 }
@@ -69,9 +70,12 @@ export function describeUpstreamError(error: unknown): UpstreamErrorInfo {
   let reason: UpstreamReason = "upstream_error";
   if (statusCode === 401 || statusCode === 403 || p.code === "invalid_api_key") reason = "upstream_auth";
   else if (p.code === "insufficient_quota" || p.type === "insufficient_quota") reason = "upstream_quota";
+  // Groq reports free-tier daily caps as a 429 naming the per-day limit
+  // (tokens or requests per day); that won't clear in a minute like RPM/TPM.
+  else if (statusCode === 429 && /per day|\b(TPD|RPD)\b/i.test(rawMessage)) reason = "upstream_quota";
   else if (statusCode === 429) reason = "upstream_rate_limit";
-  else if (statusCode === 404 || p.code === "model_not_found") reason = "upstream_model";
-  else if (statusCode === 400 || statusCode === 422) reason = "upstream_bad_request";
+  else if (statusCode === 404 || p.code === "model_not_found" || p.code === "model_decommissioned") reason = "upstream_model";
+  else if (statusCode === 400 || statusCode === 413 || statusCode === 422) reason = "upstream_bad_request";
   else if (name === "AbortError" || name === "TimeoutError" || /timed? ?out/i.test(rawMessage)) reason = "upstream_timeout";
   else if (statusCode !== undefined && statusCode >= 500) reason = "upstream_unavailable";
 

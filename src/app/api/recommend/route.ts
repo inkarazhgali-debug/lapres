@@ -1,4 +1,3 @@
-import { openai } from "@ai-sdk/openai";
 import {
   createUIMessageStreamResponse,
   streamText,
@@ -8,19 +7,20 @@ import {
 } from "ai";
 import { NextResponse } from "next/server";
 
+import { selectRecommendationModel } from "@/lib/ai-provider";
 import { buildPrompt } from "@/lib/prompt";
 import { allAnswersSchema } from "@/lib/schemas";
 import { describeUpstreamError, type UpstreamReason } from "@/lib/upstream-error";
 
 type StreamPart = TextStreamPart<ToolSet>;
 
-// Streaming a full GPT-4o answer can take longer than a short serverless
-// default; allow up to 60s (within Vercel Hobby limits).
+// Streaming a full answer can take longer than a short serverless default;
+// allow up to 60s (within Vercel Hobby limits).
 export const maxDuration = 60;
 
 /**
  * Buffers initial stream control events until the first text delta or error
- * arrives so upstream OpenAI failures can return HTTP 502 before headers flush.
+ * arrives so upstream provider failures can return HTTP 502 before headers flush.
  */
 async function startVerifiedStream(
   source: ReadableStream<StreamPart>
@@ -75,7 +75,8 @@ async function startVerifiedStream(
 /**
  * POST /api/recommend
  * Validates the student's questionnaire answers, builds the counseling prompt,
- * and streams GPT-4o recommendations back to the client.
+ * and streams recommendations from Groq (see src/lib/ai-provider.ts) back
+ * to the client.
  */
 export async function POST(request: Request): Promise<Response> {
   let body: unknown;
@@ -97,18 +98,28 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (!process.env.OPENAI_API_KEY) {
-    console.error("[recommend] OPENAI_API_KEY is not set for this deployment");
+  const selected = selectRecommendationModel();
+  if (!selected) {
+    console.error("[recommend] GROQ_API_KEY is not set for this deployment");
     return unavailable("not_configured");
   }
+  const where = { provider: selected.provider, model: selected.modelId };
 
   try {
     const prompt = buildPrompt(parsed.data);
 
     const result = streamText({
-      model: openai("gpt-4o"),
+      model: selected.model,
       prompt,
-      maxOutputTokens: 1200,
+      maxOutputTokens: selected.maxOutputTokens,
+      providerOptions: selected.providerOptions,
+      // No automatic retries: on a free tier a retry storm burns the quota.
+      maxRetries: 0,
+      // Replaces the SDK default (console.error of the raw error), which
+      // includes requestBodyValues, i.e. the prompt with the student's
+      // answers. Errors still arrive as stream parts and are logged below
+      // through describeUpstreamError.
+      onError: () => {},
     });
 
     const verifiedStream = await startVerifiedStream(result.stream);
@@ -116,17 +127,19 @@ export async function POST(request: Request): Promise<Response> {
     return createUIMessageStreamResponse({
       stream: toUIMessageStream({
         stream: verifiedStream,
+        // The browser only needs the answer, never the model's reasoning.
+        sendReasoning: false,
         // Errors after the first token can't change the HTTP status; log
         // them and send the browser a fixed message.
         onError: (error) => {
-          console.error("[recommend] stream failed after start", describeUpstreamError(error));
+          console.error("[recommend] stream failed after start", { ...where, ...describeUpstreamError(error) });
           return "recommendation stream interrupted";
         },
       }),
     });
   } catch (error) {
     const info = describeUpstreamError(error);
-    console.error("[recommend] generation failed", info);
+    console.error("[recommend] generation failed", { ...where, ...info });
     return unavailable(info.reason);
   }
 }

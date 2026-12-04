@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // ─────────────────────────────────────────────
-// Result schema (the JSON envelope GPT-4o is asked to produce)
+// Result schema (the JSON envelope the model is asked to produce)
 // ─────────────────────────────────────────────
 
 const recommendationItemSchema = z.object({
