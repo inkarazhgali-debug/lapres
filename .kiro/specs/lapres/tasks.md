@@ -216,7 +216,7 @@ The implementation follows the 12 tasks defined in the spec, building the applic
     - Run `git init`, create `.gitignore` (add `.env.local`, `node_modules`), make initial commit, create a GitHub repository, and push.
   - [ ] 12.2 Deploy to Vercel and configure environment
     - Connect the GitHub repository to Vercel.
-    - Set environment variables in the Vercel dashboard: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`.
+    - Set environment variables in the Vercel dashboard: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GROQ_API_KEY` (Groq is the only AI provider; no OpenAI key).
     - Add the production Vercel URL to Supabase's "Allowed redirect URLs" and to the Google OAuth console's authorized redirect URIs.
     - _Requirements: 13.5_
   - [x] 12.3 Write README.md

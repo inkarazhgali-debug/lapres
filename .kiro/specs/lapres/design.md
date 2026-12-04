@@ -2,7 +2,7 @@
 
 ## Overview
 
-L'Après is a Next.js 14 (App Router) web application. Users register or sign in, complete a 4-step self-assessment questionnaire, and receive AI-generated study-abroad recommendations that stream in real time. All user data is private: Supabase Row Level Security enforces per-user isolation, and the OpenAI API key never leaves the server.
+L'Après is a Next.js 14 (App Router) web application. Users register or sign in, complete a 4-step self-assessment questionnaire, and receive AI-generated study-abroad recommendations that stream in real time. All user data is private: Supabase Row Level Security enforces per-user isolation, and the Groq API key never leaves the server. Groq is the only AI provider.
 
 The application is a single Next.js project deployed to Vercel. Supabase provides both authentication and the Postgres database. The Vercel AI SDK drives streaming between the Next.js Route Handler and the browser.
 
@@ -25,7 +25,7 @@ The application is a single Next.js project deployed to Vercel. Supabase provide
 │  Next.js Edge / Node Runtime (Server)                          │
 │  ┌────────────────┐  ┌───────────────────────────────────────┐│
 │  │ middleware.ts  │  │ app/api/recommend/route.ts            ││
-│  │ session refresh│  │ prompt builder + streamText (GPT-4o) ││
+│  │ session refresh│  │ prompt builder + streamText (Groq)   ││
 │  │ route guard    │  └───────────────────────────────────────┘│
 │  └────────────────┘                                            │
 │  ┌────────────────────────────────────────────────────────────┐│
@@ -54,7 +54,7 @@ User completes Step 4
   → Server Action: saveAnswers(answers)          [write to profiles.answers]
   → navigate to /results
   → Results page mounts, calls POST /api/recommend with answers
-  → Route Handler builds prompt, calls GPT-4o via streamText
+  → Route Handler builds prompt, calls Groq (openai/gpt-oss-120b) via streamText
   → Text stream returned to client
   → useCompletion receives chunks → typewriter render
   → On stream complete: parse JSON block → render cards
@@ -87,7 +87,7 @@ lapres/
 │   │       └── page.tsx             # Server Component — read-only snapshot
 │   └── api/
 │       └── recommend/
-│           └── route.ts             # POST — build prompt, stream GPT-4o
+│           └── route.ts             # POST — build prompt, stream from Groq
 ├── components/
 │   ├── ui/                          # shadcn/ui primitives
 │   ├── brand/
@@ -270,7 +270,7 @@ CREATE TRIGGER on_auth_user_created
 
 ### AI Output Format
 
-The Route Handler asks GPT-4o to respond in a strict JSON envelope so the client can split the streaming narrative from the structured recommendations:
+The Route Handler asks the model to respond in a strict JSON envelope so the client can split the streaming narrative from the structured recommendations:
 
 ```json
 {
@@ -333,7 +333,7 @@ Response: text/event-stream (Vercel AI SDK DataStream)
 
 Error responses:
   400 — missing or invalid answers body
-  502 — upstream OpenAI error
+  502 — upstream Groq error, with a secret-free `reason` code
 ```
 
 ---
@@ -345,7 +345,7 @@ Error responses:
 | `NEXT_PUBLIC_SUPABASE_URL`    | Client+Server | Supabase project URL           |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client+Server | Supabase anon key            |
 | `SUPABASE_SERVICE_ROLE_KEY`   | Server only | Service-role key (triggers, admin) |
-| `OPENAI_API_KEY`              | Server only | OpenAI API key                     |
+| `GROQ_API_KEY`                | Server only | Groq API key (only AI provider)    |
 
 ---
 
@@ -468,7 +468,7 @@ Error responses:
 - Navigation to the next step is blocked until `schema.safeParse` succeeds.
 
 ### AI Route Handler Errors
-- OpenAI API failures (rate limits, timeouts, invalid key) are caught and return HTTP 502 with a JSON body `{ "error": "recommendation service unavailable" }`.
+- Groq API failures (rate limits, quota, timeouts, invalid key, missing model) are caught and return HTTP 502 with a JSON body `{ "error": "recommendation service unavailable", "reason": "<code>" }`. No automatic retries and no fallback provider.
 - Malformed request bodies return HTTP 400 `{ "error": "invalid answers payload" }`.
 
 ### Client-Side AI Stream Errors
@@ -531,5 +531,5 @@ Each of the 13 correctness properties above maps to one `fc.assert` test:
 
 ### Smoke Tests
 
-- `OPENAI_API_KEY` environment variable is set at build time (Requirement 13.3).
+- `GROQ_API_KEY` environment variable is set for the deployment (Requirement 13.3).
 - `SUPABASE_SERVICE_ROLE_KEY` environment variable is set at build time (Requirement 13.4).

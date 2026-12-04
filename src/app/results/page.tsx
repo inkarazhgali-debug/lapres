@@ -158,7 +158,7 @@ export default function ResultsPage() {
             role="status"
             className="animate-pulse text-center text-sm text-muted-foreground"
           >
-            Preparing your assessment…
+            Taking a careful look at your answers…
           </p>
         )}
 
@@ -185,6 +185,16 @@ export default function ResultsPage() {
               <FleurMark size={96} />
             </motion.div>
 
+            <h2 className="mb-4 text-center font-serif text-xl font-semibold text-ink">
+              Here are a few possibilities worth exploring
+            </h2>
+            <p className="mb-6 text-center text-sm text-ink/75">
+              You don&apos;t need to have everything figured out yet.{" "}
+              {savedSession
+                ? "Open any option to learn more, or save it to come back to later."
+                : "We're saving this run so you can open each option in a moment."}
+            </p>
+
             <section
               aria-label="Recommendations"
               className="grid gap-4 sm:grid-cols-1"
@@ -200,7 +210,14 @@ export default function ResultsPage() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, ease: "easeOut", delay: 0.2 + index * 0.12 }}
                 >
-                  <RecommendationCard recommendation={recommendation} />
+                  <RecommendationCard
+                    recommendation={recommendation}
+                    href={
+                      savedSession
+                        ? `/sessions/${savedSession.id}/recommendations/${index}`
+                        : undefined
+                    }
+                  />
                 </motion.div>
               ))}
             </section>
@@ -210,8 +227,9 @@ export default function ResultsPage() {
                 role="status"
                 className="mt-6 rounded-md bg-accentLight px-4 py-3 text-center text-sm text-ink/80"
               >
-                We couldn&apos;t save this run to your history. Your results are
-                still shown above.
+                We couldn&apos;t save this run to your history, so the options
+                can&apos;t be opened or saved yet. Your results are still shown
+                above.
               </p>
             )}
 
@@ -234,7 +252,7 @@ export default function ResultsPage() {
             className="rounded-2xl border border-border border-l-4 border-l-royal bg-white/80 px-6 py-6 text-center shadow-sm backdrop-blur-sm"
           >
             <h2 className="font-serif text-lg font-semibold text-ink">
-              Something went wrong
+              We couldn&apos;t finish your recommendations this time
             </h2>
             <p className="mt-1 text-sm text-ink/80">{error.message}</p>
             {error.kind === "unauthorized" && (

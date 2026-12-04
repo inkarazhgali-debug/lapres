@@ -97,6 +97,7 @@ export default async function SessionPage({
               <RecommendationCard
                 key={`${recommendation.institution}-${index}`}
                 recommendation={recommendation}
+                href={`/sessions/${parsed.data.id}/recommendations/${index}`}
               />
             ))}
           </section>

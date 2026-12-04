@@ -4,7 +4,7 @@
 
 L'Après is a private web application for graduating students who are considering studying abroad. It guides users through a structured 4-step self-assessment questionnaire and returns AI-generated, personalized recommendations for universities, programs, and countries. Users create accounts, can refine their profile over time, and browse a history of past recommendation snapshots.
 
-The application is built on Next.js 14 (App Router) with TypeScript, Supabase for authentication and data persistence, OpenAI GPT-4o for AI recommendations delivered via the Vercel AI SDK, and a bespoke design language (French wallpaper aesthetic, gold fleur-de-lis brand mark).
+The application is built on Next.js 14 (App Router) with TypeScript, Supabase for authentication and data persistence, Groq (`openai/gpt-oss-120b`, an open-weight model hosted by Groq) for AI recommendations delivered via the Vercel AI SDK. Groq is the only AI provider, and a bespoke design language (French wallpaper aesthetic, gold fleur-de-lis brand mark).
 
 ## Glossary
 
@@ -21,7 +21,7 @@ The application is built on Next.js 14 (App Router) with TypeScript, Supabase fo
 - **Supabase_Client**: The browser-side Supabase JS client created with `@supabase/ssr`.
 - **Supabase_Server**: The server-side Supabase client created with `@supabase/ssr` for use inside Server Components and Route Handlers.
 - **AI_SDK**: The Vercel AI SDK (`ai` package) used for streaming LLM responses.
-- **GPT4o**: OpenAI's `gpt-4o` model used for generating Recommendations.
+- **Recommendation_Model**: Groq's `openai/gpt-oss-120b` model used for generating Recommendations (the only AI provider).
 - **Zustand_Store**: The client-side global store managing cross-step Questionnaire state.
 - **Design_System**: The set of custom Tailwind tokens, fonts, and visual rules defined for L'Après.
 
@@ -133,8 +133,8 @@ The application is built on Next.js 14 (App Router) with TypeScript, Supabase fo
 2. THE Recommend_Route_Handler SHALL construct a prompt from the Answers and call GPT4o using the AI_SDK `streamText` function.
 3. THE Recommend_Route_Handler SHALL stream the response back to the client as a text stream.
 4. THE AI response SHALL include a Narrative (2–3 sentences) followed by 3–5 Recommendations, each containing: country, institution name, program name, fit rationale, and rough annual cost.
-5. THE Recommend_Route_Handler SHALL read the OpenAI API key exclusively from a server-side environment variable and SHALL NOT expose it to the client.
-6. IF the OpenAI API call fails, THEN THE Recommend_Route_Handler SHALL return an HTTP 502 response with a descriptive error message.
+5. THE Recommend_Route_Handler SHALL read the Groq API key (`GROQ_API_KEY`) exclusively from a server-side environment variable and SHALL NOT expose it to the client.
+6. IF the Groq API call fails, THEN THE Recommend_Route_Handler SHALL return an HTTP 502 response with a descriptive error message.
 
 ---
 
@@ -206,6 +206,6 @@ The application is built on Next.js 14 (App Router) with TypeScript, Supabase fo
 
 1. THE `profiles` table SHALL enforce RLS so that only the row owner can SELECT, INSERT, or UPDATE their own profile.
 2. THE `sessions` table SHALL enforce RLS so that only the row owner can SELECT or INSERT their own sessions.
-3. THE Application SHALL store the OpenAI API key only in a server-side environment variable, inaccessible from the client bundle.
+3. THE Application SHALL store the Groq API key only in a server-side environment variable, inaccessible from the client bundle.
 4. THE Application SHALL store the Supabase service-role key only in server-side environment variables, inaccessible from the client bundle.
-5. WHEN deploying, THE Deployment_Configuration SHALL list all required environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `OPENAI_API_KEY`.
+5. WHEN deploying, THE Deployment_Configuration SHALL list all required environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `GROQ_API_KEY`. (`SUPABASE_SERVICE_ROLE_KEY` is not used.)

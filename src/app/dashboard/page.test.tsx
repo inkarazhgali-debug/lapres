@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
 type Result = { data: unknown; error: { code?: string; message?: string } | null };
@@ -7,19 +7,28 @@ let user: Record<string, unknown> | null;
 let profileResult: Result;
 let sessionsResult: Result;
 
+let savedResult: Result;
+
+/** Chainable stand-in for a Supabase query; awaiting it yields the table's result. */
+function query(table: string) {
+  const result = () =>
+    table === "profiles" ? profileResult : table === "sessions" ? sessionsResult : savedResult;
+  const builder: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "order", "limit"]) builder[m] = () => builder;
+  builder.maybeSingle = async () => result();
+  builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) =>
+    Promise.resolve(result()).then(resolve, reject);
+  return builder;
+}
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => ({
     auth: { getUser: async () => ({ data: { user }, error: null }) },
-    from: (table: string) => ({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => (table === "profiles" ? profileResult : sessionsResult),
-          order: async () => (table === "sessions" ? sessionsResult : profileResult),
-        }),
-      }),
-    }),
+    from: (table: string) => query(table),
   }),
 }));
+
+vi.mock("@/lib/saved-actions", () => ({ saveRecommendation: vi.fn(), removeSavedRecommendation: vi.fn() }));
 
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -43,6 +52,12 @@ const googleUser = {
   },
 };
 
+// The first import of the page is slow under a busy parallel run; load it
+// once up front so tests measure behaviour, not imports.
+beforeAll(async () => {
+  await import("./page");
+}, 30000);
+
 async function renderDashboard() {
   const { default: DashboardPage } = await import("./page");
   return renderToStaticMarkup(await DashboardPage());
@@ -54,6 +69,7 @@ beforeEach(() => {
   user = googleUser;
   profileResult = { data: null, error: null };
   sessionsResult = { data: [], error: null };
+  savedResult = { data: [], error: null };
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -65,7 +81,7 @@ describe("DashboardPage", () => {
     expect(html).toContain("Welcome, Ada Lovelace");
     expect(html).not.toContain("Bonjour");
     expect(html).toContain("Begin your assessment");
-    expect(html).toContain("No sessions yet");
+    expect(html).toContain("Your past sessions will appear here");
     expect(errorSpy).not.toHaveBeenCalled();
   });
 
@@ -111,6 +127,42 @@ describe("DashboardPage", () => {
     const logged = JSON.stringify(errorSpy.mock.calls);
     expect(logged).not.toContain(googleUser.id);
     expect(logged).not.toContain(googleUser.email);
+  });
+
+  it("shows saved recommendations in My List, linking to their detail pages", async () => {
+    savedResult = {
+      data: [
+        {
+          ref: "session:11111111-1111-4111-8111-111111111111:2",
+          created_at: "2026-12-01T00:00:00Z",
+          snapshot: {
+            sessionId: "11111111-1111-4111-8111-111111111111",
+            index: 2,
+            recommendation: { country: "Belgium", institution: "KU Leuven", program: "Master of Bioscience Engineering", rationale: "r", annualCost: "x" },
+          },
+        },
+        // Malformed snapshots are skipped, never crash the dashboard.
+        { ref: "session:bad", created_at: "2026-12-01T00:00:00Z", snapshot: { nope: true } },
+      ],
+      error: null,
+    };
+    const html = await renderDashboard();
+    expect(html).toContain("My List");
+    expect(html).toContain("KU Leuven");
+    expect(html).toContain('href="/sessions/11111111-1111-4111-8111-111111111111/recommendations/2"');
+  });
+
+  it("shows a gentle empty state when nothing is saved", async () => {
+    const html = await renderDashboard();
+    expect(html).toContain("Nothing saved yet, and that&#x27;s fine");
+  });
+
+  it("still renders when My List can't load (e.g. migration not applied)", async () => {
+    savedResult = { data: null, error: { code: "42P01", message: 'relation "public.saved_items" does not exist' } };
+    const html = await renderDashboard();
+    expect(html).toContain("Welcome, Ada Lovelace");
+    expect(html).toContain("My List isn&#x27;t available just yet");
+    expect(errorSpy).toHaveBeenCalledWith("[supabase] dashboard.loadMyList failed", expect.objectContaining({ code: "42P01" }));
   });
 
   it("redirects signed-out requests to /auth", async () => {

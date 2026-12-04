@@ -7,6 +7,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { allAnswersSchema } from "@/lib/schemas";
 import { logSupabaseError } from "@/lib/log-supabase-error";
+import { recommendationSnapshotSchema } from "@/lib/saved-items";
+import MyListSection from "@/components/dashboard/MyListSection";
 
 import EmptyState from "@/components/dashboard/EmptyState";
 import ProfileSummary from "@/components/dashboard/ProfileSummary";
@@ -52,7 +54,7 @@ export default async function DashboardPage() {
   // The middleware already guards this route; this is defence in depth.
   if (authError || !user) redirect("/auth");
 
-  const [profileResult, sessionsResult] = await Promise.all([
+  const [profileResult, sessionsResult, savedResult] = await Promise.all([
     supabase
       .from("profiles")
       .select("answers")
@@ -63,7 +65,22 @@ export default async function DashboardPage() {
       .select("id, created_at, narrative")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("saved_items")
+      .select("ref, snapshot, created_at")
+      .eq("user_id", user.id)
+      .eq("kind", "recommendation")
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
+
+  // My List is optional: if it can't load, the rest of the dashboard still
+  // renders (for example before migration 003 is applied).
+  if (savedResult.error) logSupabaseError("dashboard.loadMyList", savedResult.error);
+  const savedItems = (savedResult.data ?? []).flatMap((row) => {
+    const parsed = recommendationSnapshotSchema.safeParse(row.snapshot);
+    return parsed.success ? [parsed.data] : [];
+  });
 
   // The real cause is logged server-side (code and message only); users only
   // ever see the generic error boundary.
@@ -129,6 +146,8 @@ export default async function DashboardPage() {
         )}
       </section>
 
+      <MyListSection items={savedItems} available={!savedResult.error} />
+
       <section aria-labelledby="sessions-heading">
         <h2 id="sessions-heading" className="mb-4 font-serif text-xl font-semibold text-ink">
           Past sessions
@@ -136,7 +155,7 @@ export default async function DashboardPage() {
         {sessions.length === 0 ? (
           <EmptyState
             icon={ScrollText}
-            title="No sessions yet"
+            title="Your past sessions will appear here"
             description="Each time you receive recommendations, a snapshot is saved here so you can see how your thinking evolves."
           />
         ) : (
